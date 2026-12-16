@@ -29,7 +29,7 @@ import com.stardust.modernmywe.data.LineRepository
 import kotlinx.coroutines.launch
 
 /** Debug-only start options so screens can be captured without a live account. */
-data class Launch(val demo: Boolean = false, val screen: String = "", val prefill: Boolean = false)
+data class Launch(val demo: Boolean = false, val screen: String = "", val prefill: Boolean = false, val hideDemoButton: Boolean = false)
 
 @Composable
 fun App(repo: LineRepository, launch: Launch) {
@@ -38,10 +38,12 @@ fun App(repo: LineRepository, launch: Launch) {
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var data by remember { mutableStateOf<LineData?>(null) }
+    var useDemo by remember { mutableStateOf(launch.demo) }
+    val activeRepo = if (useDemo) com.stardust.modernmywe.data.DemoRepository else repo
     val scope = rememberCoroutineScope()
 
-    LaunchedEffect(signedIn) {
-        if (signedIn) repo.load().onSuccess { data = it }.onFailure { error = it.message; signedIn = false }
+    LaunchedEffect(signedIn, useDemo) {
+        if (signedIn) activeRepo.load().onSuccess { data = it }.onFailure { error = it.message; signedIn = false }
     }
 
     Box(Modifier.fillMaxSize().background(C.Bg)) {
@@ -54,6 +56,8 @@ fun App(repo: LineRepository, launch: Launch) {
                 initialPassword = if (launch.prefill) "password" else "",
                 busy = busy,
                 error = error,
+                showDemo = com.stardust.modernmywe.BuildConfig.DEBUG && !launch.hideDemoButton,
+                onDemo = { useDemo = true; signedIn = true },
             ) { number, password ->
                 scope.launch {
                     busy = true; error = null

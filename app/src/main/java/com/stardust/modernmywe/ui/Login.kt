@@ -48,6 +48,8 @@ fun LoginScreen(
     initialPassword: String,
     busy: Boolean,
     error: String?,
+    showDemo: Boolean = false,
+    onDemo: () -> Unit = {},
     onSignIn: (String, String) -> Unit,
 ) {
     var number by rememberSaveable { mutableStateOf(initialNumber) }
@@ -93,6 +95,10 @@ fun LoginScreen(
                 Clickable({ soon("Password reset") }, Modifier.align(Alignment.TopCenter).offset(y = (1974 - 12).px).height(60.px).width(520.px)) {}
                 Txt("Forgot your password?", 12f, C.Sec, capTop = 1974, centerX = 468)
 
+                if (showDemo) {
+                    Clickable(onDemo, Modifier.align(Alignment.TopCenter).offset(y = (2078).px).height(66.px).width(520.px)) {}
+                    Txt("Demo data (debug build only)", 12f, C.Blue, capTop = 2090, weight = FontWeight.Medium, centerX = 468)
+                }
                 Txt("Usage, bills and bundles come from my.te.eg.", 10.6f, C.Ter, capTop = 2184, centerX = 468)
                 Txt("Your password goes only to my.te.eg.", 10.6f, C.Ter, capTop = 2233, centerX = 468)
             }

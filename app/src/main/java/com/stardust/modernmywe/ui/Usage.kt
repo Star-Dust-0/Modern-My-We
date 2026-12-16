@@ -49,7 +49,7 @@ fun UsageScreen(d: LineData, onBack: () -> Unit) {
 private fun UnitDetailCard(tab: UnitTab) {
     val shape = RoundedCornerShape(24.dp)
     val t = 450
-    Box(Modifier.fillMaxWidth().height(330.px).cardShadow(shape).background(C.White, shape)) {
+    Box(Modifier.fillMaxWidth().height(430.px).cardShadow(shape).background(C.White, shape)) {
         Txt(tab.name, 18f, C.Ink, capTop = 509 - t, weight = FontWeight.Bold, left = 63)
         Canvas(Modifier.fillMaxSize()) { ring(262f - 72f, 714f - t, 253f, 38f, tab.fractionUsed, C.Blue, C.Track) }
         val pct = (tab.fractionUsed * 100).toInt()

@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,48 +24,59 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.stardust.modernmywe.data.AddOn
 import com.stardust.modernmywe.data.LineData
+import com.stardust.modernmywe.data.UnitTab
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 
-private fun fmt1(v: Double) = String.format(Locale.US, "%.1f", v)
-private fun fmtInt(v: Double) = String.format(Locale.US, "%,d", v.toLong())
+fun fmtNum(v: Double): String =
+    if (v == Math.floor(v) && Math.abs(v) < 1e12) String.format(Locale.US, "%,d", v.toLong()) else String.format(Locale.US, "%,.1f", v)
+
+fun fmtMoney(v: Double): String = String.format(Locale.US, "%,.2f", v)
+fun fmtDay(ms: Long): String = SimpleDateFormat("d MMM", Locale.ENGLISH).format(Date(ms))
+fun fmtDayYear(ms: Long): String = SimpleDateFormat("d MMM yyyy", Locale.ENGLISH).format(Date(ms))
 
 @Composable
 fun Clickable(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Box(modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)) { content() }
 }
 
+val Int.sp3 get() = androidx.compose.ui.unit.TextUnit(this.toFloat(), androidx.compose.ui.unit.TextUnitType.Sp)
+
 @Composable
-fun HomeScreen(d: LineData) {
+fun HomeScreen(d: LineData, onRefresh: () -> Unit) {
     val soon = comingSoon()
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
-    ) {
-        // Header, measured from the screen top (content is edge to edge).
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)) {
         Box(Modifier.fillMaxWidth().height(252.px)) {
             Txt("My line", 27f, C.Ink, capTop = 114, weight = FontWeight.Bold, left = 5)
-            Txt("${d.number}  \u00B7  ${d.operator}  \u00B7  ${d.plan}", 13f, C.Sec, capTop = 207, left = 2)
-            LinesChip(d.lineCount, Modifier.align(Alignment.TopEnd).offset(y = 114.px)) { soon("Switching lines") }
+            val sub = listOfNotNull(d.number, "WE", d.plan?.name).joinToString("  \u00B7  ")
+            Txt(sub, 13f, C.Sec, capTop = 207, left = 2)
+            if (d.lineCount > 1) LinesChip(d.lineCount, Modifier.align(Alignment.TopEnd).offset(y = 114.px)) { soon("Switching lines") }
+            else Clickable(onRefresh, Modifier.align(Alignment.TopEnd).offset(y = 114.px).height(67.px).width(160.px)) {
+                Txt("Refresh", 13f, C.Blue, capTop = 24, weight = FontWeight.Medium, right = 0)
+            }
         }
-        // Billing cycle
-        CycleCard(d, top = 252, textTop = 295, stripY = 360, dateTop = 406)
+        RenewalCard(d)
         Spacer(Modifier.height(36.px))
-        // Hero
-        HeroCard(d)
-        Spacer(Modifier.height(36.px))
-        Row(Modifier.fillMaxWidth().height(264.px)) {
-            SmallStat("Minutes", d.minutes.left, d.minutes.fractionUsed, C.Green, "${fmtInt(d.minutes.used)} of ${fmtInt(d.minutes.total)} used", Modifier.weight(1f))
-            Spacer(Modifier.width(8.dp))
-            SmallStat("Messages", d.messages.left, d.messages.fractionUsed, C.Purple, "${fmtInt(d.messages.used)} of ${fmtInt(d.messages.total)} used", Modifier.weight(1f))
+        for (tab in d.units) {
+            UnitHero(tab, d)
+            Spacer(Modifier.height(36.px))
         }
-        Spacer(Modifier.height(36.px))
-        BillCard(d) { soon("Paying bills") }
-        Spacer(Modifier.height(36.px))
-        d.addOn?.let { AddOnCard(it.name, it.leftGb, it.expires) { soon("Add-ons") } }
+        if (d.units.isEmpty()) {
+            EmptyCard("The portal returned no usage for this line.")
+            Spacer(Modifier.height(36.px))
+        }
+        BalanceCard(d)
+        for (a in d.addOns) {
+            Spacer(Modifier.height(36.px))
+            AddOnCard(a) { soon("Add-ons") }
+        }
         Spacer(Modifier.height(330.px))
     }
 }
@@ -80,102 +90,91 @@ private fun LinesChip(count: Int, modifier: Modifier, onClick: () -> Unit) {
                 androidx.compose.foundation.text.BasicText("M", style = androidx.compose.ui.text.TextStyle(fontSize = 11.sp3, color = C.Blue, fontWeight = FontWeight.Medium))
             }
             Spacer(Modifier.width(6.px))
-            androidx.compose.foundation.text.BasicText("$count lines", style = androidx.compose.ui.text.TextStyle(fontSize = 11.sp, color = C.Ink, fontWeight = FontWeight.Medium))
+            androidx.compose.foundation.text.BasicText("$count lines", style = androidx.compose.ui.text.TextStyle(fontSize = 11.sp3, color = C.Ink, fontWeight = FontWeight.Medium))
         }
     }
 }
 
-val Int.sp3 get() = androidx.compose.ui.unit.TextUnit(this.toFloat(), androidx.compose.ui.unit.TextUnitType.Sp)
-
+/** Plan renewal, replacing the old billing-cycle strip. Only what the portal returns is shown. */
 @Composable
-fun CycleCard(d: LineData, top: Int, textTop: Int, stripY: Int, dateTop: Int) {
+fun RenewalCard(d: LineData) {
     val shape = RoundedCornerShape(96.px)
-    Box(Modifier.fillMaxWidth().height(192.px).cardShadow(shape).background(C.White, shape)) {
-        Txt("Day ${d.cycle.day} of ${d.cycle.length}", 14f, C.Ink, capTop = textTop - top, weight = FontWeight.SemiBold, left = 51)
-        Txt("${d.cycle.daysLeft} days left", 13f, C.Blue, capTop = textTop + 3 - top, weight = FontWeight.Medium, right = 49)
-        Canvas(Modifier.fillMaxSize()) { dayStrip(112f - 72f, (stripY - top).toFloat(), d.cycle.day, d.cycle.length, C.Blue, C.Dot) }
-        Txt(d.cycle.startLabel, 10f, C.Ter, capTop = dateTop - top, left = 49)
-        Txt(d.cycle.endLabel, 10f, C.Ter, capTop = dateTop - top, right = 50)
+    val plan = d.plan
+    Box(Modifier.fillMaxWidth().height(150.px).cardShadow(shape).background(C.White, shape)) {
+        val title = when {
+            plan?.daysToRenewal != null -> "Renews in ${plan.daysToRenewal} days"
+            plan != null -> "Plan ${plan.name}"
+            else -> "Plan"
+        }
+        Txt(title, 14f, C.Ink, capTop = 47, weight = FontWeight.SemiBold, left = 51)
+        plan?.renewalMillis?.let { Txt(fmtDayYear(it), 13f, C.Blue, capTop = 50, weight = FontWeight.Medium, right = 49) }
+        Txt(plan?.name ?: "", 10.5f, C.Ter, capTop = 100, left = 51)
     }
 }
 
 @Composable
-private fun HeroCard(d: LineData) {
+private fun UnitHero(tab: UnitTab, d: LineData) {
     val shape = RoundedCornerShape(24.dp)
-    val soon = comingSoon()
     Box(Modifier.fillMaxWidth().height(816.px).cardShadow(shape).background(C.White, shape)) {
         val t = 480
-        Txt("Mobile data", 16f, C.Sec, capTop = 543 - t, weight = FontWeight.Medium, left = 63)
-        Box(
-            Modifier.align(Alignment.TopEnd).offset(x = -(62).px, y = (519 - t).px).height(78.px).width(288.px)
-                .clip(RoundedCornerShape(50)).background(C.BlueSoft),
-            contentAlignment = Alignment.Center,
-        ) {
-            androidx.compose.foundation.text.BasicText(d.plan, style = androidx.compose.ui.text.TextStyle(fontSize = 12.sp3, color = C.Blue, fontWeight = FontWeight.Medium))
+        Txt(tab.name, 16f, C.Sec, capTop = 543 - t, weight = FontWeight.Medium, left = 63)
+        d.plan?.let { plan ->
+            Box(
+                Modifier.align(Alignment.TopEnd).offset(x = -(62).px, y = (519 - t).px).height(78.px).width(288.px)
+                    .clip(RoundedCornerShape(50)).background(C.BlueSoft),
+                contentAlignment = Alignment.Center,
+            ) {
+                androidx.compose.foundation.text.BasicText(plan.name, style = androidx.compose.ui.text.TextStyle(fontSize = 12.sp3, color = C.Blue, fontWeight = FontWeight.Medium))
+            }
         }
-        Canvas(Modifier.fillMaxSize()) { ring(468f, 930f - t, 493f, 58f, d.data.fractionUsed, C.Blue, C.Track) }
-        Txt(fmt1(d.data.left), 46f, C.Ink, capTop = 830 - t, weight = FontWeight.Bold, centerX = 468)
-        Txt("GB left", 14.2f, C.Sec, capTop = 960 - t, weight = FontWeight.Medium, centerX = 468)
-        Txt("of ${d.data.total.toInt()} GB  \u00B7  resets ${d.cycle.endLabel}", 12.2f, C.Ter, capTop = 1203 - t, centerX = 468)
+        Canvas(Modifier.fillMaxSize()) { ring(468f, 930f - t, 493f, 58f, tab.fractionUsed, C.Blue, C.Track) }
+        Txt(fmtNum(tab.remain), 46f, C.Ink, capTop = 830 - t, weight = FontWeight.Bold, centerX = 468)
+        Txt("left", 14.2f, C.Sec, capTop = 960 - t, weight = FontWeight.Medium, centerX = 468)
+        val foot = buildString {
+            append("of ${fmtNum(tab.total)}")
+            tab.expireMillis?.let { append("  \u00B7  expires ${fmtDay(it)}") }
+        }
+        Txt(foot, 12.2f, C.Ter, capTop = 1203 - t, centerX = 468)
     }
 }
 
 @Composable
-private fun SmallStat(label: String, left: Double, used: Float, color: Color, foot: String, modifier: Modifier) {
+private fun EmptyCard(text: String) {
     val shape = RoundedCornerShape(24.dp)
-    val t = 1332
-    Box(modifier.height(264.px).cardShadow(shape).background(C.White, shape)) {
-        Txt(label, 13f, C.Sec, capTop = 1377 - t, weight = FontWeight.Medium, left = 51)
-        val num = fmtInt(left)
-        Row(Modifier.align(Alignment.TopStart).offset(x = (48 / 3f - 1f).dp, y = (((1436 - t) / 3f) - 0.217f * 24f).dp)) {
-            androidx.compose.foundation.text.BasicText(
-                num,
-                Modifier,
-                style = androidx.compose.ui.text.TextStyle(fontSize = 24.sp3, color = C.Ink, fontWeight = FontWeight.Bold, platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false)),
-            )
-            Spacer(Modifier.width(17.px))
-            androidx.compose.foundation.text.BasicText(
-                "left",
-                Modifier.offset(y = 42.4f.px),
-                style = androidx.compose.ui.text.TextStyle(fontSize = 11.sp3, color = C.Ter, platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false)),
-            )
-        }
-        Canvas(Modifier.fillMaxSize()) { progressBar(48f, (1500 - t).toFloat(), 360f, 16f, used, color, C.Track) }
-        Txt(foot, 10.9f, C.Ter, capTop = 1536 - t, left = 51)
+    Box(Modifier.fillMaxWidth().height(222.px).cardShadow(shape).background(C.White, shape)) {
+        Txt(text, 13f, C.Sec, capTop = 90, left = 57)
     }
 }
 
 @Composable
-private fun BillCard(d: LineData, onPay: () -> Unit) {
+private fun BalanceCard(d: LineData) {
     val shape = RoundedCornerShape(24.dp)
     val t = 1632
     Box(Modifier.fillMaxWidth().height(222.px).cardShadow(shape).background(C.White, shape)) {
-        Txt("Bill", 13f, C.Sec, capTop = 1670 - t, weight = FontWeight.Medium, left = 57)
-        Txt("EGP ${String.format(Locale.US, "%,.2f", d.bill.amountEgp)}", 23f, C.Ink, capTop = 1719 - t, weight = FontWeight.Bold, left = 58)
-        Txt("Due ${d.bill.due}  \u00B7  autopay is ${if (d.bill.autopay) "on" else "off"}", 11.3f, C.Ter, capTop = 1801 - t, left = 57)
-        Clickable(onPay, Modifier.align(Alignment.TopEnd).offset(x = -(54).px, y = (1704 - t).px).width(157.px).height(82.px).clip(RoundedCornerShape(50)).background(C.Blue)) {
-            Box(Modifier.matchParentSizeCompat(), contentAlignment = Alignment.Center) {
-                androidx.compose.foundation.text.BasicText("Pay", style = androidx.compose.ui.text.TextStyle(fontSize = 15.sp3, color = Color.White, fontWeight = FontWeight.Medium))
-            }
-        }
+        Txt("Balance", 13f, C.Sec, capTop = 1670 - t, weight = FontWeight.Medium, left = 57)
+        Txt(d.balanceEgp?.let { "EGP ${fmtMoney(it)}" } ?: "\u2014", 23f, C.Ink, capTop = 1719 - t, weight = FontWeight.Bold, left = 58)
+        val last = d.recharges.firstOrNull()
+        Txt(last?.let { "Last recharge ${fmtDay(it.atMillis)}  \u00B7  EGP ${fmtMoney(it.amountEgp)}" } ?: "No recharges yet", 11.3f, C.Ter, capTop = 1801 - t, left = 57)
     }
 }
 
-fun Modifier.matchParentSizeCompat(): Modifier = this.fillMaxSize()
-
 @Composable
-private fun AddOnCard(name: String, leftGb: Double, expires: String, onClick: () -> Unit) {
+private fun AddOnCard(a: AddOn, onClick: () -> Unit) {
     val shape = RoundedCornerShape(24.dp)
     val t = 1890
     Clickable(onClick, Modifier.fillMaxWidth().height(222.px).cardShadow(shape).background(C.White, shape)) {
         Box(Modifier.fillMaxSize()) {
             Canvas(Modifier.fillMaxSize()) {
-                drawCircle(C.OrangeSoft, u(42f), androidx.compose.ui.geometry.Offset(u(162f - 72f), u(2000f - t)))
+                drawCircle(C.OrangeSoft, u(42f), Offset(u(162f - 72f), u(2000f - t)))
                 iconBolt(161f - 72f, 2000f - t, C.Orange)
                 iconChevron(948f - 72f, 2000f - t, C.Ter)
             }
-            Txt(name, 15f, C.Ink, capTop = 1953 - t, weight = FontWeight.SemiBold, left = 165)
-            Txt("${fmt1(leftGb)} GB left  \u00B7  expires $expires", 12.1f, C.Sec, capTop = 2016 - t, left = 164)
+            Txt(a.name, 14f, C.Ink, capTop = 1953 - t, weight = FontWeight.SemiBold, left = 165)
+            val sub = buildString {
+                a.expiryMillis?.let { append("Expires ${fmtDay(it)}") }
+                a.priceEgp?.let { if (isNotEmpty()) append("  \u00B7  "); append("EGP ${fmtMoney(it)}") }
+            }
+            if (sub.isNotEmpty()) Txt(sub, 12.1f, C.Sec, capTop = 2016 - t, left = 164)
         }
     }
 }

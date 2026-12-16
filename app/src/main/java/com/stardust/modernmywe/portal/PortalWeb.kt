@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /** One response the portal's own page received. The body is kept in memory only. */
-data class Captured(val method: String, val url: String, val status: Int, val body: String, val atMillis: Long)
+data class Captured(val method: String, val url: String, val status: Int, val body: String, val atMillis: Long, val requestBody: String = "")
 
 /**
  * Receives the responses that the my.te.eg page itself gets. The page computes its own request
@@ -25,8 +25,8 @@ class PortalBridge {
     val responses: StateFlow<List<Captured>> = _responses
 
     @JavascriptInterface
-    fun onResponse(method: String, url: String, status: Int, body: String) {
-        val item = Captured(method, url, status, body.take(MAX_BODY), System.currentTimeMillis())
+    fun onResponse(method: String, url: String, status: Int, body: String, requestBody: String) {
+        val item = Captured(method, url, status, body.take(MAX_BODY), System.currentTimeMillis(), requestBody.take(20_000))
         _responses.value = (_responses.value + item).takeLast(MAX_KEPT)
     }
 
@@ -54,12 +54,12 @@ object PortalHooks {
   function interesting(u) { return typeof u === 'string' && u.indexOf('/echannel/service/') !== -1; }
   var open = XMLHttpRequest.prototype.open, send = XMLHttpRequest.prototype.send;
   XMLHttpRequest.prototype.open = function (m, u) { this.__we = { m: m, u: String(u) }; return open.apply(this, arguments); };
-  XMLHttpRequest.prototype.send = function () {
+  XMLHttpRequest.prototype.send = function (rb) {
     var x = this;
     x.addEventListener('loadend', function () {
       try {
         if (x.__we && interesting(x.__we.u) && (x.responseType === '' || x.responseType === 'text')) {
-          B.onResponse(x.__we.m, new URL(x.__we.u, location.href).href, x.status, x.responseText || '');
+          B.onResponse(x.__we.m, new URL(x.__we.u, location.href).href, x.status, x.responseText || '', typeof rb === 'string' ? rb : '');
         }
       } catch (e) {}
     });
@@ -70,7 +70,7 @@ object PortalHooks {
     var url = typeof input === 'string' ? input : (input && input.url) || '';
     var method = (init && init.method) || (input && input.method) || 'GET';
     return f.apply(this, arguments).then(function (r) {
-      try { if (interesting(url)) r.clone().text().then(function (t) { B.onResponse(method, new URL(url, location.href).href, r.status, t); }); } catch (e) {}
+      try { if (interesting(url)) r.clone().text().then(function (t) { B.onResponse(method, new URL(url, location.href).href, r.status, t, (init && typeof init.body === 'string') ? init.body : ''); }); } catch (e) {}
       return r;
     });
   };

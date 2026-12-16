@@ -85,7 +85,7 @@ fun BoxScope.Txt(
     dx: Float = 0f,
     dy: Float = 0f,
 ) {
-    val y = (capTop / 3f + dy) - 0.217f * size
+    val y = (capTop / 3f + dy + 0.6f) - 0.217f * size
     val mod = when {
         right != null -> Modifier.align(Alignment.TopEnd).offset(x = -(right / 3f + dx).dp, y = y.dp)
         centerX != null -> Modifier.align(Alignment.TopCenter).offset(x = ((centerX - containerWidthPx / 2f) / 3f + dx).dp, y = y.dp)

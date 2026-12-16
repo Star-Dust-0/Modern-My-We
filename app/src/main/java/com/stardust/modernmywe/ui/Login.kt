@@ -40,6 +40,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 @Composable
 fun LoginScreen(
@@ -61,15 +62,15 @@ fun LoginScreen(
                 Box(
                     Modifier.align(Alignment.TopCenter).offset(y = 528.px).size(264.px).cardShadow(logoShape).background(C.Blue, logoShape),
                 ) { Canvas(Modifier.fillMaxSize()) { iconPhoneLogo(132f, 132f, Color.White) } }
-                Txt("My Line", 29f, C.Ink, capTop = 905, weight = FontWeight.Bold, centerX = 468)
-                Txt("Sign in with your my.te.eg account", 13.5f, C.Sec, capTop = 1021, centerX = 468)
+                Txt("My Line", 28f, C.Ink, capTop = 905, weight = FontWeight.Bold, centerX = 468)
+                Txt("Sign in with your my.te.eg account", 12.8f, C.Sec, capTop = 1021, centerX = 468)
 
                 Field("Mobile number", number, { number = it.filter { c -> c.isDigit() || c == ' ' }.take(13) }, top = 1158, labelTop = 1194, valueTop = 1246,
                     keyboard = KeyboardType.Phone, visual = VisualTransformation.None) {
                     Canvas(Modifier.fillMaxSize()) { iconSim(38f, 102f, C.Ter) }
                 }
                 Field("Password", password, { password = it }, top = 1386, labelTop = 1422, valueTop = 1480,
-                    keyboard = KeyboardType.Password, visual = if (showPassword) VisualTransformation.None else PasswordVisualTransformation()) {
+                    keyboard = KeyboardType.Password, visual = VisualTransformation.None, hidden = !showPassword) {
                     Clickable({ showPassword = !showPassword }, Modifier.fillMaxSize()) {
                         Canvas(Modifier.fillMaxSize()) { iconEye(38f, 102f, C.Ter) }
                     }
@@ -90,10 +91,10 @@ fun LoginScreen(
                 }
                 // Forgot password (the SMS reset flow comes after v0.1)
                 Clickable({ soon("Password reset") }, Modifier.align(Alignment.TopCenter).offset(y = (1974 - 12).px).height(60.px).width(520.px)) {}
-                Txt("Forgot your password?", 14f, C.Sec, capTop = 1974, centerX = 468)
+                Txt("Forgot your password?", 12f, C.Sec, capTop = 1974, centerX = 468)
 
-                Txt("Usage, bills and bundles come from my.te.eg.", 11f, C.Ter, capTop = 2184, centerX = 468)
-                Txt("Your password goes only to my.te.eg.", 11f, C.Ter, capTop = 2233, centerX = 468)
+                Txt("Usage, bills and bundles come from my.te.eg.", 10.6f, C.Ter, capTop = 2184, centerX = 468)
+                Txt("Your password goes only to my.te.eg.", 10.6f, C.Ter, capTop = 2233, centerX = 468)
             }
         }
     }
@@ -109,6 +110,7 @@ private fun androidx.compose.foundation.layout.BoxScope.Field(
     valueTop: Int,
     keyboard: KeyboardType,
     visual: VisualTransformation,
+    hidden: Boolean = false,
     trailing: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(64.px)
@@ -116,7 +118,7 @@ private fun androidx.compose.foundation.layout.BoxScope.Field(
         Modifier.align(Alignment.TopStart).offset(y = top.px).fillMaxWidth().height(192.px)
             .background(C.FieldBg, shape).border(1.dp, C.FieldBorder, shape),
     ) {
-        Txt(label, 10.5f, Color(0xFFA0A3AB), capTop = labelTop - top, left = 56)
+        Txt(label, 10.2f, Color(0xFFA0A3AB), capTop = labelTop - top, left = 56)
         BasicTextField(
             value = value,
             onValueChange = onChange,
@@ -124,10 +126,17 @@ private fun androidx.compose.foundation.layout.BoxScope.Field(
             visualTransformation = visual,
             keyboardOptions = KeyboardOptions(keyboardType = keyboard, imeAction = ImeAction.Next),
             cursorBrush = SolidColor(C.Blue),
-            textStyle = TextStyle(fontSize = 15.sp3, color = C.Ink, fontWeight = FontWeight.SemiBold, platformStyle = PlatformTextStyle(includeFontPadding = false)),
+            textStyle = TextStyle(fontSize = 14.75f.sp, color = if (hidden) Color.Transparent else C.Ink, fontWeight = FontWeight.SemiBold, platformStyle = PlatformTextStyle(includeFontPadding = false)),
             modifier = Modifier.align(Alignment.TopStart)
                 .offset(x = (56 / 3f).dp, y = ((valueTop - top) / 3f - 0.217f * 15f).dp).width(250.dp),
         )
+        if (hidden) {
+            Canvas(Modifier.fillMaxSize()) {
+                for (i in value.indices) {
+                    drawOval(C.Ink, androidx.compose.ui.geometry.Offset(u(54f + i * 27f), u(96f)), androidx.compose.ui.geometry.Size(u(12f), u(31f)))
+                }
+            }
+        }
         Box(Modifier.align(Alignment.TopEnd).fillMaxHeight().width(110.px)) { trailing() }
     }
 }

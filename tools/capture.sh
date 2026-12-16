@@ -6,6 +6,7 @@ adb wait-for-device
 adb shell wm size 1080x2400
 adb shell wm density 480
 adb shell settings put system font_scale 1.0
+adb shell settings put system time_12_24 24
 adb shell cmd overlay enable com.android.internal.systemui.navbar.gestural || true
 adb install -r apk/*.apk
 # Fixed clock and icons, like the render

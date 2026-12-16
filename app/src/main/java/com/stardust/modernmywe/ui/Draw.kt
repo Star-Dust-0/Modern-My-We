@@ -46,18 +46,18 @@ private fun DrawScope.strokeStyle(w: Float) = Stroke(width = u(w), cap = StrokeC
 /** Icons are drawn around (cx, cy) in design px, matching the render's bounding boxes. */
 fun DrawScope.iconHome(cx: Float, cy: Float, color: Color) {
     val p = Path().apply {
-        moveTo(u(cx - 19), u(cy - 2)); lineTo(u(cx), u(cy - 19)); lineTo(u(cx + 19), u(cy - 2))
-        lineTo(u(cx + 19), u(cy + 19)); lineTo(u(cx + 8), u(cy + 19)); lineTo(u(cx + 8), u(cy + 8))
-        lineTo(u(cx - 8), u(cy + 8)); lineTo(u(cx - 8), u(cy + 19)); lineTo(u(cx - 19), u(cy + 19)); close()
+        moveTo(u(cx - 20), u(cy - 2)); lineTo(u(cx), u(cy - 21)); lineTo(u(cx + 20), u(cy - 2))
+        lineTo(u(cx + 20), u(cy + 21)); lineTo(u(cx + 8), u(cy + 21)); lineTo(u(cx + 8), u(cy + 8))
+        lineTo(u(cx - 8), u(cy + 8)); lineTo(u(cx - 8), u(cy + 21)); lineTo(u(cx - 20), u(cy + 21)); close()
     }
     drawPath(p, color, style = strokeStyle(4.5f))
 }
 
 fun DrawScope.iconChart(cx: Float, cy: Float, color: Color) {
-    drawLine(color, Offset(u(cx - 22), u(cy + 14)), Offset(u(cx + 22), u(cy + 14)), u(4.5f), StrokeCap.Round)
-    val bars = listOf(-13f to 14f, 0f to 26f, 13f to 18f)
+    drawLine(color, Offset(u(cx - 21), u(cy + 20)), Offset(u(cx + 21), u(cy + 20)), u(4.5f), StrokeCap.Round)
+    val bars = listOf(-13f to 16f, 0f to 28f, 13f to 20f)
     for ((dx, h) in bars) {
-        drawRoundRect(color, Offset(u(cx + dx - 4.5f), u(cy + 14 - h)), Size(u(9f), u(h - 2)), CornerRadius(u(4.5f)))
+        drawRoundRect(color, Offset(u(cx + dx - 4.5f), u(cy + 20 - h)), Size(u(9f), u(h - 2)), CornerRadius(u(4.5f)))
     }
 }
 
@@ -72,7 +72,7 @@ fun DrawScope.iconPerson(cx: Float, cy: Float, color: Color) {
     drawCircle(color, u(8.5f), Offset(u(cx), u(cy - 10)), style = strokeStyle(4.5f))
     val p = Path().apply {
         moveTo(u(cx - 17), u(cy + 18))
-        cubicTo(u(cx - 17), u(cy + 5), u(cx + 17), u(cy + 5), u(cx + 17), u(cy + 18))
+        cubicTo(u(cx - 17), u(cy - 3), u(cx + 17), u(cy - 3), u(cx + 17), u(cy + 18))
     }
     drawPath(p, color, style = strokeStyle(4.5f))
 }
@@ -106,8 +106,8 @@ fun DrawScope.iconSim(cx: Float, cy: Float, color: Color) {
 
 fun DrawScope.iconEye(cx: Float, cy: Float, color: Color) {
     val p = Path().apply {
-        moveTo(u(cx - 18), u(cy)); cubicTo(u(cx - 10), u(cy - 13), u(cx + 10), u(cy - 13), u(cx + 18), u(cy))
-        cubicTo(u(cx + 10), u(cy + 13), u(cx - 10), u(cy + 13), u(cx - 18), u(cy))
+        moveTo(u(cx - 18), u(cy)); cubicTo(u(cx - 10), u(cy - 21), u(cx + 10), u(cy - 21), u(cx + 18), u(cy))
+        cubicTo(u(cx + 10), u(cy + 21), u(cx - 10), u(cy + 21), u(cx - 18), u(cy))
     }
     drawPath(p, color, style = strokeStyle(3f))
     drawCircle(color, u(4.5f), Offset(u(cx), u(cy)))

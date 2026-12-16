@@ -43,7 +43,7 @@ fun fmtDay(ms: Long): String = SimpleDateFormat("d MMM", Locale.ENGLISH).format(
 fun fmtDayYear(ms: Long): String = SimpleDateFormat("d MMM yyyy", Locale.ENGLISH).format(Date(ms))
 
 @Composable
-fun Clickable(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+fun Clickable(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit) {
     Box(modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)) { content() }
 }
 

@@ -66,9 +66,9 @@ fun LoginScreen(
     onOpenSite: () -> Unit,
 ) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)) {
-        Box(Modifier.fillMaxWidth().height(200.px)) {
-            Txt("My We", 27f, C.Ink, capTop = 108, weight = FontWeight.Bold, left = 5)
-            Txt("Sign in to your line", 13f, C.Sec, capTop = 168, left = 5)
+        Box(Modifier.fillMaxWidth().height(250.px)) {
+            Txt("My We", 27f, C.Ink, capTop = 114, weight = FontWeight.Bold, left = 5)
+            Txt("Sign in to your line", 13f, C.Sec, capTop = 186, left = 5)
         }
 
         InfoCard("Line") {
@@ -115,9 +115,9 @@ fun LoginScreen(
 @Composable
 fun UnlockScreen(busy: Boolean, error: String?, onUnlock: () -> Unit, onUsePassword: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
-        Box(Modifier.fillMaxWidth().height(200.px)) {
-            Txt("My We", 27f, C.Ink, capTop = 108, weight = FontWeight.Bold, left = 5)
-            Txt("Unlock to see your line", 13f, C.Sec, capTop = 168, left = 5)
+        Box(Modifier.fillMaxWidth().height(250.px)) {
+            Txt("My We", 27f, C.Ink, capTop = 114, weight = FontWeight.Bold, left = 5)
+            Txt("Unlock to see your line", 13f, C.Sec, capTop = 186, left = 5)
         }
         InfoCard("Fingerprint") {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

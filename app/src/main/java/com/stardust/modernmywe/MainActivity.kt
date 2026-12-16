@@ -9,7 +9,7 @@ import androidx.activity.enableEdgeToEdge
 import com.stardust.modernmywe.ui.App
 import com.stardust.modernmywe.ui.Launch
 
-class MainActivity : ComponentActivity() {
+class MainActivity : androidx.fragment.app.FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),

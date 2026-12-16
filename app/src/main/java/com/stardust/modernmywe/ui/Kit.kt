@@ -54,6 +54,7 @@ object C {
     val BarTrackStrong = Color(0xFFEBECF1)
     val FieldBg = Color(0xFFF6F7FA)
     val FieldBorder = Color(0xFFE8E9EE)
+    val Red = Color(0xFFD92D20)
     val White = Color.White
 }
 

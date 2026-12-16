@@ -54,11 +54,10 @@ fun DrawScope.iconHome(cx: Float, cy: Float, color: Color) {
 }
 
 fun DrawScope.iconChart(cx: Float, cy: Float, color: Color) {
-    drawLine(color, Offset(u(cx - 21), u(cy + 20)), Offset(u(cx + 21), u(cy + 20)), u(4.5f), StrokeCap.Round)
-    val bars = listOf(-13f to 16f, 0f to 28f, 13f to 20f)
-    for ((dx, h) in bars) {
-        drawRoundRect(color, Offset(u(cx + dx - 4.5f), u(cy + 20 - h)), Size(u(9f), u(h - 2)), CornerRadius(u(4.5f)))
-    }
+    val w = 4.5f
+    drawLine(color, Offset(u(cx - 14), u(cy + 18)), Offset(u(cx - 14), u(cy + 4)), u(w), StrokeCap.Round)
+    drawLine(color, Offset(u(cx), u(cy + 18)), Offset(u(cx), u(cy - 18)), u(w), StrokeCap.Round)
+    drawLine(color, Offset(u(cx + 14), u(cy + 18)), Offset(u(cx + 14), u(cy - 6)), u(w), StrokeCap.Round)
 }
 
 fun DrawScope.iconDoc(cx: Float, cy: Float, color: Color) {

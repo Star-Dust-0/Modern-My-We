@@ -24,6 +24,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -45,6 +46,7 @@ import com.stardust.modernmywe.portal.PortalParser
 import com.stardust.modernmywe.security.Unlock
 import com.stardust.modernmywe.security.Vault
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import org.json.JSONObject
 import kotlin.coroutines.resume
@@ -105,7 +107,7 @@ fun App(launch: Launch) {
     var password by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
     var error by remember {
-        mutableStateOf<String?>(if (launch.screen == "login_error") "Service number or password is incorrect" else null)
+        mutableStateOf<String?>(if (launch.screen == "login_error") "The verification code is not correct. Enter the new one." else null)
     }
     var busy by remember { mutableStateOf(false) }
     var captcha by remember { mutableStateOf<ByteArray?>(if (demoLogin) demoCaptchaImage() else null) }
@@ -118,6 +120,7 @@ fun App(launch: Launch) {
     var note by remember { mutableStateOf<String?>(null) }
     var detailCycle by remember { mutableStateOf(-1) }
     var cycle by remember { mutableStateOf(0) }
+    val scope = rememberCoroutineScope()
 
     val data = if (launch.demo) DemoData.line else (parsed ?: lastData)
 
@@ -195,7 +198,7 @@ fun App(launch: Launch) {
         error = null
         val cipher = try {
             Vault.decryptCipher(ctx)
-        } catch (e: java.security.KeyPermanentlyInvalidatedException) {
+        } catch (e: android.security.keystore.KeyPermanentlyInvalidatedException) {
             Vault.wipe(ctx)
             busy = false
             phase = Phase.Login
@@ -312,7 +315,7 @@ fun App(launch: Launch) {
                 val s2 = probe(w)
                 if (s2 != null) {
                     val img = captchaFrom(s2)
-                    if (img != null && s2.optBoolean("code")) {
+                    if (img != null && s2.optBoolean("modal")) {
                         captcha = img
                         busy = false
                         phase = Phase.Login
@@ -451,7 +454,6 @@ fun App(launch: Launch) {
                     error = error,
                     onUnlock = { startUnlock() },
                     onUsePassword = {
-                        Vault.wipe(ctx)
                         password = ""
                         error = null
                         phase = Phase.Login
@@ -470,9 +472,14 @@ fun App(launch: Launch) {
                     onPassword = { password = it },
                     onCode = { code = it },
                     onRefresh = {
-                        if (captcha != null && web != null && !busy) {
+                        val w = web
+                        if (captcha != null && w != null && !busy) {
                             bridge.clearCaptcha()
-                            eval(web!!, LoginJs.REFRESH)
+                            scope.launch {
+                                eval(w, LoginJs.REFRESH)
+                                delay(1400)
+                                captchaFrom(probe(w))?.let { captcha = it }
+                            }
                         }
                     },
                     onSubmit = {

@@ -19,7 +19,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import kotlinx.coroutines.delay
+import com.stardust.modernmywe.data.LineData
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,28 +52,52 @@ fun App(launch: Launch) {
     val items by bridge.responses.collectAsState()
     var tab by rememberSaveable { mutableStateOf(if (launch.screen == "usage") 1 else 0) }
     val parsed = remember(items) { PortalParser.parse(items) }
-    val data = if (launch.demo) DemoData.line else parsed
+    var lastData by remember { mutableStateOf<LineData?>(null) }
+    LaunchedEffect(parsed) { if (parsed != null) lastData = parsed }
+    val data = if (launch.demo) DemoData.line else (parsed ?: lastData)
     var web by remember { mutableStateOf<android.webkit.WebView?>(null) }
-    val ready = data != null
+    val failed by bridge.failed.collectAsState()
+
+    // A refresh reloads the page out of sight. The site is shown only if the session ended,
+    // the load failed, or nothing came back in 20 seconds.
+    var refreshStart by remember { mutableStateOf<Long?>(null) }
+    var timedOut by remember { mutableStateOf(false) }
+    val newest = items.lastOrNull { it.status == 200 && android.net.Uri.parse(it.url).path.orEmpty().endsWith("queryFreeUnit") }?.atMillis
+    LaunchedEffect(newest, refreshStart) {
+        val start = refreshStart
+        if (start != null && newest != null && newest >= start) { refreshStart = null; timedOut = false }
+    }
+    LaunchedEffect(refreshStart) {
+        if (refreshStart != null) { delay(20_000); if (refreshStart != null) timedOut = true }
+    }
+    val refreshing = refreshStart != null
+    val showSite = !launch.demo && (data == null || timedOut || (refreshing && failed))
 
     Box(Modifier.fillMaxSize().background(C.Bg)) {
         // The portal page stays alive (hidden) so the session and refreshes keep working.
         if (!launch.demo) {
             AndroidView(
-                modifier = if (ready) Modifier.size(1.dp).alpha(0f) else Modifier.fillMaxSize().statusBarsPadding(),
+                modifier = if (showSite) Modifier.fillMaxSize().statusBarsPadding() else Modifier.size(1.dp).alpha(0f),
                 factory = { ctx -> PortalHooks.create(ctx, bridge).also { it.loadUrl(PortalHooks.HOME); web = it } },
             )
         }
-        if (!ready) {
+        if (showSite) {
             BackHandler(enabled = web?.canGoBack() == true) { web?.goBack() }
             BasicText(
-                "Sign in on my.te.eg. Your password goes only to my.te.eg.",
+                if (data == null) "Sign in on my.te.eg. Your password goes only to my.te.eg." else "Sign in again on my.te.eg to refresh.",
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(C.Bg).padding(12.dp),
                 style = TextStyle(fontSize = 11.sp3, color = C.Sec),
             )
         } else if (data != null) {
             BackHandler(enabled = tab != 0) { tab = 0 }
-            val refresh = { bridge.clear(); web?.loadUrl(PortalHooks.HOME); Unit }
+            val refresh = {
+                if (refreshStart == null) {
+                    timedOut = false
+                    refreshStart = System.currentTimeMillis()
+                    web?.loadUrl(PortalHooks.HOME)
+                }
+                Unit
+            }
             Box(Modifier.fillMaxSize().background(C.Bg)) {
                 AnimatedContent(
                     targetState = tab,
@@ -81,7 +108,7 @@ fun App(launch: Launch) {
                     label = "tabs",
                 ) { page ->
                     when (page) {
-                        0 -> HomeScreen(data, refresh)
+                        0 -> HomeScreen(data, refreshing, refresh)
                         1 -> UsageScreen(data) { tab = 0 }
                         else -> Placeholder(if (page == 2) "Recharges" else "Account")
                     }

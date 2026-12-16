@@ -50,7 +50,7 @@ fun Clickable(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Comp
 val Int.sp3 get() = androidx.compose.ui.unit.TextUnit(this.toFloat(), androidx.compose.ui.unit.TextUnitType.Sp)
 
 @Composable
-fun HomeScreen(d: LineData, onRefresh: () -> Unit) {
+fun HomeScreen(d: LineData, refreshing: Boolean, onRefresh: () -> Unit) {
     val soon = comingSoon()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)) {
         Box(Modifier.fillMaxWidth().height(252.px)) {
@@ -59,7 +59,7 @@ fun HomeScreen(d: LineData, onRefresh: () -> Unit) {
             Txt(sub, 13f, C.Sec, capTop = 207, left = 2)
             if (d.lineCount > 1) LinesChip(d.lineCount, Modifier.align(Alignment.TopEnd).offset(y = 114.px)) { soon("Switching lines") }
             else Clickable(onRefresh, Modifier.align(Alignment.TopEnd).offset(y = 114.px).height(67.px).width(160.px)) {
-                Txt("Refresh", 13f, C.Blue, capTop = 24, weight = FontWeight.Medium, right = 0)
+                Txt(if (refreshing) "Refreshing\u2026" else "Refresh", 13f, C.Blue, capTop = 24, weight = FontWeight.Medium, right = 0)
             }
         }
         RenewalCard(d)

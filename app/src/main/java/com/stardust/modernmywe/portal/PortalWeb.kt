@@ -32,6 +32,11 @@ class PortalBridge {
 
     fun clear() { _responses.value = emptyList() }
 
+    private val _failed = MutableStateFlow(false)
+    /** True when the last main-frame page load failed. */
+    val failed: StateFlow<Boolean> = _failed
+    fun setFailed(v: Boolean) { _failed.value = v }
+
     companion object {
         const val NAME = "WePortalBridge"
         private const val MAX_BODY = 2_000_000
@@ -99,7 +104,12 @@ object PortalHooks {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
                 !isAllowed(request.url.toString())
 
+            override fun onReceivedError(view: WebView, request: WebResourceRequest, error: android.webkit.WebResourceError) {
+                if (request.isForMainFrame) bridge.setFailed(true)
+            }
+
             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+                bridge.setFailed(false)
                 if (!docStart && isAllowed(url)) view.evaluateJavascript(SCRIPT, null)
             }
         }

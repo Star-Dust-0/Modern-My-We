@@ -38,6 +38,7 @@ fun App(repo: LineRepository, launch: Launch) {
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var data by remember { mutableStateOf<LineData?>(null) }
+    var probe by remember { mutableStateOf(launch.screen == "portal") }
     var useDemo by remember { mutableStateOf(launch.demo) }
     val activeRepo = if (useDemo) com.stardust.modernmywe.data.DemoRepository else repo
     val scope = rememberCoroutineScope()
@@ -48,7 +49,9 @@ fun App(repo: LineRepository, launch: Launch) {
 
     Box(Modifier.fillMaxSize().background(C.Bg)) {
         val d = data
-        if (signedIn && d == null) {
+        if (probe) {
+            PortalProbe()
+        } else if (signedIn && d == null) {
             // loading: keep the plain background instead of flashing the sign-in form
         } else if (!signedIn || d == null) {
             LoginScreen(
@@ -58,6 +61,7 @@ fun App(repo: LineRepository, launch: Launch) {
                 error = error,
                 showDemo = com.stardust.modernmywe.BuildConfig.DEBUG && !launch.hideDemoButton,
                 onDemo = { useDemo = true; signedIn = true },
+                onPortalProbe = { probe = true },
             ) { number, password ->
                 scope.launch {
                     busy = true; error = null

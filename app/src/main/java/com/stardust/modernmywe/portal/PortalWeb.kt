@@ -1,0 +1,105 @@
+package com.stardust.modernmywe.portal
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Bitmap
+import android.webkit.CookieManager
+import android.webkit.JavascriptInterface
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+/** One response the portal's own page received. The body is kept in memory only. */
+data class Captured(val method: String, val url: String, val status: Int, val body: String, val atMillis: Long)
+
+/**
+ * Receives the responses that the my.te.eg page itself gets. The page computes its own request
+ * signature, so nothing here builds a request or knows a field name.
+ */
+class PortalBridge {
+    private val _responses = MutableStateFlow<List<Captured>>(emptyList())
+    val responses: StateFlow<List<Captured>> = _responses
+
+    @JavascriptInterface
+    fun onResponse(method: String, url: String, status: Int, body: String) {
+        val item = Captured(method, url, status, body.take(MAX_BODY), System.currentTimeMillis())
+        _responses.value = (_responses.value + item).takeLast(MAX_KEPT)
+    }
+
+    fun clear() { _responses.value = emptyList() }
+
+    companion object {
+        const val NAME = "WePortalBridge"
+        private const val MAX_BODY = 2_000_000
+        private const val MAX_KEPT = 200
+    }
+}
+
+object PortalHooks {
+    const val HOME = "https://my.te.eg/"
+    val ALLOWED_HOSTS = setOf("my.te.eg", "captcha.te.eg")
+    private const val ORIGIN = "https://my.te.eg"
+
+    /** Reports every XHR / fetch response whose URL is on the portal's service API. Read only. */
+    val SCRIPT = """
+(function () {
+  if (window.__weHooked) return; window.__weHooked = true;
+  var B = window.${PortalBridge.NAME};
+  function interesting(u) { return typeof u === 'string' && u.indexOf('/echannel/service/') !== -1; }
+  var open = XMLHttpRequest.prototype.open, send = XMLHttpRequest.prototype.send;
+  XMLHttpRequest.prototype.open = function (m, u) { this.__we = { m: m, u: String(u) }; return open.apply(this, arguments); };
+  XMLHttpRequest.prototype.send = function () {
+    var x = this;
+    x.addEventListener('loadend', function () {
+      try {
+        if (x.__we && interesting(x.__we.u) && (x.responseType === '' || x.responseType === 'text')) {
+          B.onResponse(x.__we.m, new URL(x.__we.u, location.href).href, x.status, x.responseText || '');
+        }
+      } catch (e) {}
+    });
+    return send.apply(this, arguments);
+  };
+  var f = window.fetch;
+  if (f) window.fetch = function (input, init) {
+    var url = typeof input === 'string' ? input : (input && input.url) || '';
+    var method = (init && init.method) || (input && input.method) || 'GET';
+    return f.apply(this, arguments).then(function (r) {
+      try { if (interesting(url)) r.clone().text().then(function (t) { B.onResponse(method, new URL(url, location.href).href, r.status, t); }); } catch (e) {}
+      return r;
+    });
+  };
+})();
+""".trimIndent()
+
+    fun isAllowed(url: String?): Boolean {
+        val host = try { android.net.Uri.parse(url).host } catch (e: Exception) { null }
+        return host != null && (host in ALLOWED_HOSTS)
+    }
+
+    @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface", "RequiresFeature")
+    fun create(context: Context, bridge: PortalBridge): WebView {
+        val wv = WebView(context)
+        wv.settings.javaScriptEnabled = true
+        wv.settings.domStorageEnabled = true
+        wv.settings.allowFileAccess = false
+        wv.settings.allowContentAccess = false
+        CookieManager.getInstance().setAcceptCookie(true)
+        CookieManager.getInstance().setAcceptThirdPartyCookies(wv, true)
+        wv.addJavascriptInterface(bridge, PortalBridge.NAME)
+        val docStart = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
+        if (docStart) WebViewCompat.addDocumentStartJavaScript(wv, SCRIPT, setOf(ORIGIN))
+        wv.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
+                !isAllowed(request.url.toString())
+
+            override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+                if (!docStart && isAllowed(url)) view.evaluateJavascript(SCRIPT, null)
+            }
+        }
+        return wv
+    }
+}

@@ -51,7 +51,6 @@ fun UsageScreen(d: LineData, onBack: () -> Unit) {
     }
 }
 
-private fun Modifier.width(w: androidx.compose.ui.unit.Dp) = this.then(Modifier.androidx_widthImpl(w))
 @Composable
 private fun MobileDataCard(d: LineData) {
     val shape = RoundedCornerShape(24.dp)

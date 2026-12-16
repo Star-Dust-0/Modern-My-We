@@ -41,6 +41,8 @@ class PortalBridge {
 
 object PortalHooks {
     const val HOME = "https://my.te.eg/"
+    /** Android WebView user agent the portal is known to accept (confirmed by the portal recon). */
+    const val USER_AGENT = "Mozilla/5.0 (Linux; Android 13; SM-A536B Build/TP1A.220624.014; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/120.0.0.0 Mobile Safari/537.36"
     val ALLOWED_HOSTS = setOf("my.te.eg", "captcha.te.eg")
     private const val ORIGIN = "https://my.te.eg"
 
@@ -85,6 +87,7 @@ object PortalHooks {
         val wv = WebView(context)
         wv.settings.javaScriptEnabled = true
         wv.settings.domStorageEnabled = true
+        wv.settings.userAgentString = USER_AGENT
         wv.settings.allowFileAccess = false
         wv.settings.allowContentAccess = false
         CookieManager.getInstance().setAcceptCookie(true)

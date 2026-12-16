@@ -16,11 +16,12 @@ adb shell am broadcast -a com.android.systemui.demo -e command clock -e hhmm 211
 adb shell am broadcast -a com.android.systemui.demo -e command battery -e level 100 -e plugged false
 adb shell am broadcast -a com.android.systemui.demo -e command network -e wifi show -e level 4 -e mobile show -e datatype none -e level 4
 adb shell am broadcast -a com.android.systemui.demo -e command notifications -e visible false
+adb shell am start -n com.stardust.modernmywe/.MainActivity --ez demo true; sleep 8
 shot() {
   name=$1; shift
   adb shell am force-stop com.stardust.modernmywe
   adb shell am start -n com.stardust.modernmywe/.MainActivity "$@"
-  sleep 6
+  sleep 7
   adb exec-out screencap -p > "shots/$name.png"
 }
 shot home --ez demo true --es screen home

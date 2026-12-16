@@ -46,7 +46,9 @@ fun App(repo: LineRepository, launch: Launch) {
 
     Box(Modifier.fillMaxSize().background(C.Bg)) {
         val d = data
-        if (!signedIn || d == null) {
+        if (signedIn && d == null) {
+            // loading: keep the plain background instead of flashing the sign-in form
+        } else if (!signedIn || d == null) {
             LoginScreen(
                 initialNumber = if (launch.prefill) "0101 234 5678" else "",
                 initialPassword = if (launch.prefill) "password" else "",

@@ -26,7 +26,8 @@ shot() {
 }
 shot home --ez demo true --es screen home
 shot usage --ez demo true --es screen usage
-shot login --ez prefill true
+shot login --ez prefill true --ez hideDemo true
+shot login_demo --ez prefill true
 adb shell wm size > shots/wm.txt
 adb shell wm density >> shots/wm.txt
 adb shell dumpsys window | grep -i "statusBars" | head -5 >> shots/wm.txt || true

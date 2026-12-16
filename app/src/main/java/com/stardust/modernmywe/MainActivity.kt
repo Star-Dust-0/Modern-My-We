@@ -24,6 +24,7 @@ class MainActivity : ComponentActivity() {
             demo = debug && intent.getBooleanExtra("demo", false),
             screen = if (debug) intent.getStringExtra("screen").orEmpty() else "",
             prefill = debug && intent.getBooleanExtra("prefill", false),
+            hideDemoButton = intent.getBooleanExtra("hideDemo", false),
         )
         val repo = if (debug && (launch.demo || intent.getBooleanExtra("demoRepo", false))) DemoRepository else WeRepository
         setContent { App(repo, launch) }

@@ -30,11 +30,21 @@ object DemoRepository : LineRepository {
 }
 
 /**
- * Real my.te.eg connection. Not built yet: v0.1 waits for the verified API contract
- * (paths, field names, session handling) from the portal recon.
+ * Real my.te.eg connection. Sign-in goes through [PortalApi] and the session is kept in [SessionStore].
+ * Loading usage data waits for the verified portal contract.
  */
-object WeRepository : LineRepository {
-    private val notReady = IllegalStateException("Connecting to my.te.eg is not built yet.")
-    override suspend fun signIn(number: String, password: String) = Result.failure<Unit>(notReady)
-    override suspend fun load() = Result.failure<LineData>(notReady)
+class WeRepository(private val api: PortalApi, private val store: SessionStore) : LineRepository {
+    override suspend fun signIn(number: String, password: String): Result<Unit> = try {
+        store.save(api.signIn(number, password))
+        Result.success(Unit)
+    } catch (e: AuthException) {
+        Result.failure(e)
+    } catch (e: java.io.IOException) {
+        Result.failure(AuthException(AuthFailure.Network))
+    } catch (e: Exception) {
+        Result.failure(AuthException(AuthFailure.Unknown(e.message)))
+    }
+
+    override suspend fun load(): Result<LineData> =
+        Result.failure(IllegalStateException("Loading line data from my.te.eg is not built yet."))
 }

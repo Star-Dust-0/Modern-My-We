@@ -7,6 +7,8 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.stardust.modernmywe.data.DemoRepository
+import com.stardust.modernmywe.data.KeystoreSessionStore
+import com.stardust.modernmywe.data.UnconnectedPortalApi
 import com.stardust.modernmywe.data.WeRepository
 import com.stardust.modernmywe.ui.App
 import com.stardust.modernmywe.ui.Launch
@@ -26,7 +28,7 @@ class MainActivity : ComponentActivity() {
             prefill = debug && intent.getBooleanExtra("prefill", false),
             hideDemoButton = intent.getBooleanExtra("hideDemo", false),
         )
-        val repo = if (debug && (launch.demo || intent.getBooleanExtra("demoRepo", false))) DemoRepository else WeRepository
+        val repo = if (debug && (launch.demo || intent.getBooleanExtra("demoRepo", false))) DemoRepository else WeRepository(UnconnectedPortalApi, KeystoreSessionStore(applicationContext))
         setContent { App(repo, launch) }
     }
 }

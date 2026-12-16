@@ -97,7 +97,7 @@ private fun CallsCard(d: LineData) {
 @Composable
 private fun androidx.compose.foundation.layout.BoxScope.row(a: Allowance, name: String, unit: String, color: Color, labelTop: Int, barY: Int, subTop: Int) {
     Txt(name, 14f, C.Ink, capTop = labelTop, weight = FontWeight.SemiBold, left = 63)
-    Txt("${fi(a.used)} of ${fi(a.total)} $unit", 12f, C.Sec, capTop = labelTop - 2, right = 1008 - 945)
+    Txt("${fi(a.used)} of ${fi(a.total)} $unit", 12f, C.Sec, capTop = labelTop - 2 + (if (name.startsWith("Intern")) 2 else 0), right = 1008 - 945)
     Canvas(Modifier.fillMaxSize()) { progressBar(60f, barY.toFloat(), 816f, 13f, a.fractionUsed, color, C.BarTrackStrong) }
     Txt("${fi(a.left)} left", 10.7f, C.Ter, capTop = subTop, left = 63)
 }
@@ -113,7 +113,7 @@ private fun WhereCard(d: LineData, onSeeAll: () -> Unit) {
         val tops = listOf(1933, 1998, 2059)
         d.topApps.take(3).forEachIndexed { i, app ->
             Txt(app.name, 13.3f, C.Ink, capTop = tops[i] - t, left = 62)
-            Txt("${f1(app.gb)} GB", 12.8f, C.Sec, capTop = tops[i] + 1 - t, right = 1008 - 945)
+            Txt("${f1(app.gb)} GB", 12.8f, C.Sec, capTop = (if (i == 1) 1995 else tops[i] + 1) - t, right = 1008 - 945)
         }
     }
 }

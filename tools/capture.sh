@@ -26,7 +26,8 @@ shot() {
 }
 shot home --ez demo true --es screen home
 shot usage --ez demo true --es screen usage
-shot login_unused --ez demo true
+shot login --ez demo true --es screen login
+shot login_error --ez demo true --es screen login_error
 
 adb shell wm size > shots/wm.txt
 adb shell wm density >> shots/wm.txt

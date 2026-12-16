@@ -6,12 +6,14 @@ import android.graphics.Bitmap
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import java.io.ByteArrayInputStream
 
 /** One response the portal's own page received. The body is kept in memory only. */
 data class Captured(val method: String, val url: String, val status: Int, val body: String, val atMillis: Long, val requestBody: String = "")
@@ -36,6 +38,13 @@ class PortalBridge {
     /** True when the last main-frame page load failed. */
     val failed: StateFlow<Boolean> = _failed
     fun setFailed(v: Boolean) { _failed.value = v }
+
+    // The verification image the page asked for, captured on its way in so the app can draw it
+    // in its own card. It is one picture, never a page, and it is dropped when a login finishes.
+    private val _captcha = MutableStateFlow<ByteArray?>(null)
+    val captcha: StateFlow<ByteArray?> = _captcha
+    fun setCaptcha(bytes: ByteArray) { _captcha.value = bytes }
+    fun clearCaptcha() { _captcha.value = null }
 
     companion object {
         const val NAME = "WePortalBridge"
@@ -89,6 +98,14 @@ object PortalHooks {
         return host != null && (host in ALLOWED_HOSTS)
     }
 
+    /** The verification picture is the one thing the app takes off the page and draws itself. */
+    private fun isCaptchaImage(url: String): Boolean {
+        val u = url.lowercase()
+        if (!(u.contains("captcha") || u.contains("verifycode") || u.contains("imgcode"))) return false
+        if (u.endsWith(".js") || u.endsWith(".css")) return false
+        return u.contains("captcha") || u.contains("image") || u.contains(".png") || u.contains(".jpg") || u.contains(".gif")
+    }
+
     @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface", "RequiresFeature")
     fun create(context: Context, bridge: PortalBridge): WebView {
         val wv = WebView(context)
@@ -106,6 +123,28 @@ object PortalHooks {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
                 !isAllowed(request.url.toString())
 
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                val url = request.url.toString()
+                if (!isCaptchaImage(url)) return null
+                return try {
+                    val conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+                    CookieManager.getInstance().getCookie(url)?.let { conn.setRequestProperty("Cookie", it) }
+                    conn.setRequestProperty("User-Agent", USER_AGENT)
+                    conn.setRequestProperty("Referer", HOME)
+                    conn.connectTimeout = 8000
+                    conn.readTimeout = 8000
+                    conn.connect()
+                    if (conn.responseCode != 200) return null
+                    val bytes = conn.inputStream.use { it.readBytes() }
+                    if (bytes.isEmpty() || bytes.size > 512_000) return null
+                    bridge.setCaptcha(bytes)
+                    val mime = conn.contentType?.substringBefore(';')?.trim().orEmpty().ifEmpty { "image/png" }
+                    WebResourceResponse(mime, null, ByteArrayInputStream(bytes))
+                } catch (e: Exception) {
+                    null
+                }
+            }
+
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: android.webkit.WebResourceError) {
                 if (request.isForMainFrame) bridge.setFailed(true)
             }
@@ -116,5 +155,24 @@ object PortalHooks {
             }
         }
         return wv
+    }
+}
+
+/** Runs a snippet in the portal page and hands back its plain result. */
+object Js {
+    fun eval(web: WebView?, script: String, onResult: (String) -> Unit) {
+        if (web == null) { onResult(""); return }
+        web.evaluateJavascript(script) { raw -> onResult(decode(raw)) }
+    }
+
+    /** evaluateJavascript wraps a returned string in a JSON string literal. Unwrap it once. */
+    fun decode(raw: String?): String {
+        if (raw == null || raw == "null" || raw.isEmpty()) return ""
+        return try {
+            val v = org.json.JSONTokener(raw).nextValue()
+            if (v is String) v else v.toString()
+        } catch (e: Exception) {
+            raw
+        }
     }
 }

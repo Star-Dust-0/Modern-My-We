@@ -71,6 +71,16 @@ fun App(launch: Launch) {
         if (refreshStart != null) { delay(20_000); if (refreshStart != null) timedOut = true }
     }
     val refreshing = refreshStart != null
+    var cycle by remember { mutableStateOf(0) }
+    var detailCycle by remember { mutableStateOf(-1) }
+    // Once the account page has delivered its data, the page that requests the recharge log is opened out of sight.
+    LaunchedEffect(data != null, cycle, refreshing) {
+        if (!launch.demo && data != null && !refreshing && detailCycle != cycle) {
+            detailCycle = cycle
+            delay(800)
+            web?.loadUrl(PortalHooks.BALANCE_DETAIL)
+        }
+    }
     val showSite = !launch.demo && (data == null || timedOut || (refreshing && failed))
 
     Box(Modifier.fillMaxSize().background(C.Bg)) {
@@ -93,6 +103,7 @@ fun App(launch: Launch) {
             val refresh = {
                 if (refreshStart == null) {
                     timedOut = false
+                    cycle += 1
                     refreshStart = System.currentTimeMillis()
                     web?.loadUrl(PortalHooks.HOME)
                 }

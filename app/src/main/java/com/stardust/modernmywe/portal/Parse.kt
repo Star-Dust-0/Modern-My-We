@@ -54,12 +54,20 @@ object PortalParser {
         }
 
         val recharges = ArrayList<Recharge>()
-        val rl = latest(items, "queryRechargeLogCz")?.let { obj(it.body) }?.optJSONObject("body")?.arrayOrNull("rechargeList")
-        if (rl != null) for (i in 0 until rl.length()) {
-            val r = rl.optJSONObject(i) ?: continue
-            val amount = r.num("rechargeAmount") ?: continue
-            val at = r.long("tradeTime") ?: continue
-            recharges += Recharge(amount / MONEY, at, r.num("newBalanceAmount")?.div(MONEY))
+        val seen = HashSet<String>()
+        for (c in items) {
+            if (c.status != 200 || !android.net.Uri.parse(c.url).path.orEmpty().endsWith("queryRechargeLogCz")) continue
+            val root = obj(c.body) ?: continue
+            if (root.optJSONObject("header")?.optString("retCode") != "0") continue
+            val rl = root.optJSONObject("body")?.arrayOrNull("rechargeList") ?: continue
+            for (i in 0 until rl.length()) {
+                val r = rl.optJSONObject(i) ?: continue
+                val amount = r.num("rechargeAmount") ?: continue
+                val at = r.long("tradeTime") ?: continue
+                val key = r.str("transId") ?: "$at/$amount"
+                if (!seen.add(key)) continue
+                recharges += Recharge(amount / MONEY, at, r.num("newBalanceAmount")?.div(MONEY))
+            }
         }
         recharges.sortByDescending { it.atMillis }
 

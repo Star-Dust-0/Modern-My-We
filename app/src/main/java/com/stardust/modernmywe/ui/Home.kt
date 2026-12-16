@@ -52,7 +52,7 @@ val Int.sp3 get() = androidx.compose.ui.unit.TextUnit(this.toFloat(), androidx.c
 @Composable
 fun HomeScreen(d: LineData, refreshing: Boolean, onRefresh: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)) {
-        Box(Modifier.fillMaxWidth().height(170.px)) {
+        Box(Modifier.fillMaxWidth().height(230.px)) {
             Txt("My We", 27f, C.Ink, capTop = 114, weight = FontWeight.Bold, left = 5)
             Clickable(onRefresh, Modifier.align(Alignment.TopEnd).offset(y = 100.px).height(80.px).width(200.px)) {
                 Txt(if (refreshing) "Refreshing\u2026" else "Refresh", 13f, C.Blue, capTop = 28, weight = FontWeight.Medium, right = 0)

@@ -49,7 +49,7 @@ fun HomeScreen(d: LineData) {
         // Header, measured from the screen top (content is edge to edge).
         Box(Modifier.fillMaxWidth().height(252.px)) {
             Txt("My line", 27f, C.Ink, capTop = 114, weight = FontWeight.Bold, left = 5)
-            Txt("${d.number}  \u200A\u00B7\u200A  ${d.operator}  \u200A\u00B7\u200A  ${d.plan}", 13f, C.Sec, capTop = 207, left = 2)
+            Txt("${d.number}  \u00B7  ${d.operator}  \u00B7  ${d.plan}", 13f, C.Sec, capTop = 207, left = 2)
             LinesChip(d.lineCount, Modifier.align(Alignment.TopEnd).offset(y = 114.px)) { soon("Switching lines") }
         }
         // Billing cycle
@@ -75,12 +75,12 @@ fun HomeScreen(d: LineData) {
 private fun LinesChip(count: Int, modifier: Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(50)
     Clickable(onClick, modifier.cardShadow(shape).background(C.White, shape)) {
-        Row(Modifier.height(67.px).padding(start = 7.px, end = 4.px), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.height(67.px).padding(start = 7.px, end = 2.px), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(54.px).clip(CircleShape).background(C.BlueSoft), contentAlignment = Alignment.Center) {
                 androidx.compose.foundation.text.BasicText("M", style = androidx.compose.ui.text.TextStyle(fontSize = 11.sp3, color = C.Blue, fontWeight = FontWeight.Medium))
             }
-            Spacer(Modifier.width(10.px))
-            androidx.compose.foundation.text.BasicText("$count lines", style = androidx.compose.ui.text.TextStyle(fontSize = 11.5f.sp, color = C.Ink, fontWeight = FontWeight.Medium))
+            Spacer(Modifier.width(6.px))
+            androidx.compose.foundation.text.BasicText("$count lines", style = androidx.compose.ui.text.TextStyle(fontSize = 11.sp, color = C.Ink, fontWeight = FontWeight.Medium))
         }
     }
 }
@@ -116,7 +116,7 @@ private fun HeroCard(d: LineData) {
         Canvas(Modifier.fillMaxSize()) { ring(468f, 930f - t, 493f, 58f, d.data.fractionUsed, C.Blue, C.Track) }
         Txt(fmt1(d.data.left), 46f, C.Ink, capTop = 830 - t, weight = FontWeight.Bold, centerX = 468)
         Txt("GB left", 14.2f, C.Sec, capTop = 960 - t, weight = FontWeight.Medium, centerX = 468)
-        Txt("of ${d.data.total.toInt()} GB  \u200A\u00B7\u200A  resets ${d.cycle.endLabel}", 12.5f, C.Ter, capTop = 1203 - t, centerX = 468)
+        Txt("of ${d.data.total.toInt()} GB  \u00B7  resets ${d.cycle.endLabel}", 12.5f, C.Ter, capTop = 1203 - t, centerX = 468)
     }
 }
 
@@ -136,12 +136,12 @@ private fun SmallStat(label: String, left: Double, used: Float, color: Color, fo
             Spacer(Modifier.width(17.px))
             androidx.compose.foundation.text.BasicText(
                 "left",
-                Modifier.alignByBaseline().offset(y = 9.px),
+                Modifier.alignByBaseline().offset(y = 17.px),
                 style = androidx.compose.ui.text.TextStyle(fontSize = 11.sp3, color = C.Ter, platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false)),
             )
         }
         Canvas(Modifier.fillMaxSize()) { progressBar(48f, (1500 - t).toFloat(), 360f, 16f, used, color, C.Track) }
-        Txt(foot, 10.5f, C.Ter, capTop = 1536 - t, left = 51)
+        Txt(foot, 10.9f, C.Ter, capTop = 1536 - t, left = 51)
     }
 }
 
@@ -152,7 +152,7 @@ private fun BillCard(d: LineData, onPay: () -> Unit) {
     Box(Modifier.fillMaxWidth().height(222.px).cardShadow(shape).background(C.White, shape)) {
         Txt("Bill", 13f, C.Sec, capTop = 1670 - t, weight = FontWeight.Medium, left = 57)
         Txt("EGP ${String.format(Locale.US, "%,.2f", d.bill.amountEgp)}", 23f, C.Ink, capTop = 1719 - t, weight = FontWeight.Bold, left = 58)
-        Txt("Due ${d.bill.due}  \u200A\u00B7\u200A  autopay is ${if (d.bill.autopay) "on" else "off"}", 12f, C.Ter, capTop = 1801 - t, left = 57)
+        Txt("Due ${d.bill.due}  \u00B7  autopay is ${if (d.bill.autopay) "on" else "off"}", 12f, C.Ter, capTop = 1801 - t, left = 57)
         Clickable(onPay, Modifier.align(Alignment.TopEnd).offset(x = -(54).px, y = (1704 - t).px).width(157.px).height(82.px).clip(RoundedCornerShape(50)).background(C.Blue)) {
             Box(Modifier.matchParentSizeCompat(), contentAlignment = Alignment.Center) {
                 androidx.compose.foundation.text.BasicText("Pay", style = androidx.compose.ui.text.TextStyle(fontSize = 15.sp3, color = Color.White, fontWeight = FontWeight.Medium))
@@ -175,7 +175,7 @@ private fun AddOnCard(name: String, leftGb: Double, expires: String, onClick: ()
                 iconChevron(948f - 72f, 2000f - t, C.Ter)
             }
             Txt(name, 15f, C.Ink, capTop = 1953 - t, weight = FontWeight.SemiBold, left = 165)
-            Txt("${fmt1(leftGb)} GB left  \u200A\u00B7\u200A  expires $expires", 12.5f, C.Sec, capTop = 2016 - t, left = 164)
+            Txt("${fmt1(leftGb)} GB left  \u00B7  expires $expires", 12.5f, C.Sec, capTop = 2016 - t, left = 164)
         }
     }
 }

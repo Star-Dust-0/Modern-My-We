@@ -116,7 +116,7 @@ fun BalanceCard(d: LineData) {
         Spacer(Modifier.height(6.dp))
         val last = d.recharges.firstOrNull()
         Body(
-            last?.let { "Last recharge ${fmtDayYear(it.atMillis)}  \u00B7  EGP ${fmtMoney(it.amountEgp)}" } ?: "Last recharge isn't available yet",
+            last?.let { "Last recharge ${fmtDayYear(it.atMillis)}  \u00B7  EGP ${fmtMoney(it.amountEgp)}" } ?: "No recent recharge found",
             12f, C.Ter,
         )
     }

@@ -46,6 +46,8 @@ class PortalBridge {
 
 object PortalHooks {
     const val HOME = "https://my.te.eg/"
+    /** Read-only page that requests the recharge log itself. Never the recharge or payment pages. */
+    const val BALANCE_DETAIL = "https://my.te.eg/echannel/?dl=1#/balance-detail"
     /** Android WebView user agent the portal is known to accept (confirmed by the portal recon). */
     const val USER_AGENT = "Mozilla/5.0 (Linux; Android 13; SM-A536B Build/TP1A.220624.014; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/120.0.0.0 Mobile Safari/537.36"
     val ALLOWED_HOSTS = setOf("my.te.eg", "captcha.te.eg")

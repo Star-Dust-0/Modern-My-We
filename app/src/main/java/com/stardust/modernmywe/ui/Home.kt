@@ -169,7 +169,7 @@ private fun AddOnCard(a: AddOn, onClick: () -> Unit) {
                 iconBolt(161f - 72f, 2000f - t, C.Orange)
                 iconChevron(948f - 72f, 2000f - t, C.Ter)
             }
-            Txt(a.name, 14f, C.Ink, capTop = 1953 - t, weight = FontWeight.SemiBold, left = 165)
+            Txt(a.name, 14f, C.Ink, capTop = 1953 - t, weight = FontWeight.SemiBold, left = 165, maxWidthPx = 690)
             val sub = buildString {
                 a.expiryMillis?.let { append("Expires ${fmtDay(it)}") }
                 a.priceEgp?.let { if (isNotEmpty()) append("  \u00B7  "); append("EGP ${fmtMoney(it)}") }

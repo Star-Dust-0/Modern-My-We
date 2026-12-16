@@ -4,6 +4,7 @@ import android.widget.Toast
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -84,6 +85,7 @@ fun BoxScope.Txt(
     letterSpacing: Float = 0f,
     dx: Float = 0f,
     dy: Float = 0f,
+    maxWidthPx: Int? = null,
 ) {
     val y = (capTop / 3f + dy + 0.4f) - 0.217f * size
     val mod = when {
@@ -93,7 +95,8 @@ fun BoxScope.Txt(
     }
     BasicText(
         text = text,
-        modifier = mod,
+        modifier = if (maxWidthPx != null) mod.widthIn(max = (maxWidthPx / 3f).dp) else mod,
+        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
         style = TextStyle(
             fontSize = size.sp,
             color = color,

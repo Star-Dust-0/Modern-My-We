@@ -28,6 +28,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.stardust.modernmywe.data.LineData
 import java.util.Locale
 
@@ -47,8 +48,8 @@ fun HomeScreen(d: LineData) {
     ) {
         // Header, measured from the screen top (content is edge to edge).
         Box(Modifier.fillMaxWidth().height(252.px)) {
-            Txt("My line", 29f, C.Ink, capTop = 114, weight = FontWeight.Bold, left = 5)
-            Txt("${d.number} \u00B7 ${d.operator} \u00B7 ${d.plan}", 13f, C.Sec, capTop = 207, left = 2)
+            Txt("My line", 27f, C.Ink, capTop = 114, weight = FontWeight.Bold, left = 5)
+            Txt("${d.number}  \u200A\u00B7\u200A  ${d.operator}  \u200A\u00B7\u200A  ${d.plan}", 13f, C.Sec, capTop = 207, left = 2)
             LinesChip(d.lineCount, Modifier.align(Alignment.TopEnd).offset(y = 114.px)) { soon("Switching lines") }
         }
         // Billing cycle
@@ -57,7 +58,7 @@ fun HomeScreen(d: LineData) {
         // Hero
         HeroCard(d)
         Spacer(Modifier.height(36.px))
-        Row(Modifier.fillMaxWidth().height(262.px)) {
+        Row(Modifier.fillMaxWidth().height(264.px)) {
             SmallStat("Minutes", d.minutes.left, d.minutes.fractionUsed, C.Green, "${fmtInt(d.minutes.used)} of ${fmtInt(d.minutes.total)} used", Modifier.weight(1f))
             Spacer(Modifier.width(8.dp))
             SmallStat("Messages", d.messages.left, d.messages.fractionUsed, C.Purple, "${fmtInt(d.messages.used)} of ${fmtInt(d.messages.total)} used", Modifier.weight(1f))
@@ -74,12 +75,12 @@ fun HomeScreen(d: LineData) {
 private fun LinesChip(count: Int, modifier: Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(50)
     Clickable(onClick, modifier.cardShadow(shape).background(C.White, shape)) {
-        Row(Modifier.height(67.px).padding(start = 7.px, end = 14.px), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.height(67.px).padding(start = 7.px, end = 4.px), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(54.px).clip(CircleShape).background(C.BlueSoft), contentAlignment = Alignment.Center) {
-                androidx.compose.foundation.text.BasicText("M", style = androidx.compose.ui.text.TextStyle(fontSize = 12.sp3, color = C.Blue, fontWeight = FontWeight.Medium))
+                androidx.compose.foundation.text.BasicText("M", style = androidx.compose.ui.text.TextStyle(fontSize = 11.sp3, color = C.Blue, fontWeight = FontWeight.Medium))
             }
             Spacer(Modifier.width(10.px))
-            androidx.compose.foundation.text.BasicText("$count lines", style = androidx.compose.ui.text.TextStyle(fontSize = 12.sp3, color = C.Ink, fontWeight = FontWeight.Medium))
+            androidx.compose.foundation.text.BasicText("$count lines", style = androidx.compose.ui.text.TextStyle(fontSize = 11.5f.sp, color = C.Ink, fontWeight = FontWeight.Medium))
         }
     }
 }
@@ -90,8 +91,8 @@ val Int.sp3 get() = androidx.compose.ui.unit.TextUnit(this.toFloat(), androidx.c
 fun CycleCard(d: LineData, top: Int, textTop: Int, stripY: Int, dateTop: Int) {
     val shape = RoundedCornerShape(96.px)
     Box(Modifier.fillMaxWidth().height(192.px).cardShadow(shape).background(C.White, shape)) {
-        Txt("Day ${d.cycle.day} of ${d.cycle.length}", 15f, C.Ink, capTop = textTop - top, weight = FontWeight.SemiBold, left = 51)
-        Txt("${d.cycle.daysLeft} days left", 14f, C.Blue, capTop = textTop + 3 - top, weight = FontWeight.Medium, right = 49)
+        Txt("Day ${d.cycle.day} of ${d.cycle.length}", 14f, C.Ink, capTop = textTop - top, weight = FontWeight.SemiBold, left = 51)
+        Txt("${d.cycle.daysLeft} days left", 13f, C.Blue, capTop = textTop + 3 - top, weight = FontWeight.Medium, right = 49)
         Canvas(Modifier.fillMaxSize()) { dayStrip(112f - 72f, (stripY - top).toFloat(), d.cycle.day, d.cycle.length, C.Blue, C.Dot) }
         Txt(d.cycle.startLabel, 10f, C.Ter, capTop = dateTop - top, left = 49)
         Txt(d.cycle.endLabel, 10f, C.Ter, capTop = dateTop - top, right = 50)
@@ -104,18 +105,18 @@ private fun HeroCard(d: LineData) {
     val soon = comingSoon()
     Box(Modifier.fillMaxWidth().height(816.px).cardShadow(shape).background(C.White, shape)) {
         val t = 480
-        Txt("Mobile data", 17f, C.Sec, capTop = 543 - t, weight = FontWeight.Medium, left = 63)
+        Txt("Mobile data", 16f, C.Sec, capTop = 543 - t, weight = FontWeight.Medium, left = 63)
         Box(
             Modifier.align(Alignment.TopEnd).offset(x = -(62).px, y = (519 - t).px).height(78.px).width(288.px)
                 .clip(RoundedCornerShape(50)).background(C.BlueSoft),
             contentAlignment = Alignment.Center,
         ) {
-            androidx.compose.foundation.text.BasicText(d.plan, style = androidx.compose.ui.text.TextStyle(fontSize = 13.sp3, color = C.Blue, fontWeight = FontWeight.Medium))
+            androidx.compose.foundation.text.BasicText(d.plan, style = androidx.compose.ui.text.TextStyle(fontSize = 12.sp3, color = C.Blue, fontWeight = FontWeight.Medium))
         }
         Canvas(Modifier.fillMaxSize()) { ring(468f, 930f - t, 493f, 58f, d.data.fractionUsed, C.Blue, C.Track) }
         Txt(fmt1(d.data.left), 46f, C.Ink, capTop = 830 - t, weight = FontWeight.Bold, centerX = 468)
-        Txt("GB left", 15f, C.Sec, capTop = 960 - t, weight = FontWeight.Medium, centerX = 468)
-        Txt("of ${d.data.total.toInt()} GB \u00B7 resets ${d.cycle.endLabel}", 13f, C.Ter, capTop = 1203 - t, centerX = 468)
+        Txt("GB left", 14.2f, C.Sec, capTop = 960 - t, weight = FontWeight.Medium, centerX = 468)
+        Txt("of ${d.data.total.toInt()} GB  \u200A\u00B7\u200A  resets ${d.cycle.endLabel}", 12.5f, C.Ter, capTop = 1203 - t, centerX = 468)
     }
 }
 
@@ -123,35 +124,35 @@ private fun HeroCard(d: LineData) {
 private fun SmallStat(label: String, left: Double, used: Float, color: Color, foot: String, modifier: Modifier) {
     val shape = RoundedCornerShape(24.dp)
     val t = 1332
-    Box(modifier.height(262.px).cardShadow(shape).background(C.White, shape)) {
+    Box(modifier.height(264.px).cardShadow(shape).background(C.White, shape)) {
         Txt(label, 13f, C.Sec, capTop = 1377 - t, weight = FontWeight.Medium, left = 51)
         val num = fmtInt(left)
-        Row(Modifier.align(Alignment.TopStart).offset(x = (48 / 3f - 1f).dp, y = (((1436 - t) / 3f) - 0.217f * 25f).dp)) {
+        Row(Modifier.align(Alignment.TopStart).offset(x = (48 / 3f - 1f).dp, y = (((1436 - t) / 3f) - 0.217f * 24f).dp)) {
             androidx.compose.foundation.text.BasicText(
                 num,
                 Modifier.alignByBaseline(),
-                style = androidx.compose.ui.text.TextStyle(fontSize = 25.sp3, color = C.Ink, fontWeight = FontWeight.Bold, platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false)),
+                style = androidx.compose.ui.text.TextStyle(fontSize = 24.sp3, color = C.Ink, fontWeight = FontWeight.Bold, platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false)),
             )
-            Spacer(Modifier.width(16.px))
+            Spacer(Modifier.width(17.px))
             androidx.compose.foundation.text.BasicText(
                 "left",
-                Modifier.alignByBaseline().offset(y = 4.px),
+                Modifier.alignByBaseline().offset(y = 9.px),
                 style = androidx.compose.ui.text.TextStyle(fontSize = 11.sp3, color = C.Ter, platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false)),
             )
         }
         Canvas(Modifier.fillMaxSize()) { progressBar(48f, (1500 - t).toFloat(), 360f, 16f, used, color, C.Track) }
-        Txt(foot, 11f, C.Ter, capTop = 1536 - t, left = 51)
+        Txt(foot, 10.5f, C.Ter, capTop = 1536 - t, left = 51)
     }
 }
 
 @Composable
 private fun BillCard(d: LineData, onPay: () -> Unit) {
     val shape = RoundedCornerShape(24.dp)
-    val t = 1628
-    Box(Modifier.fillMaxWidth().height(218.px).cardShadow(shape).background(C.White, shape)) {
+    val t = 1632
+    Box(Modifier.fillMaxWidth().height(222.px).cardShadow(shape).background(C.White, shape)) {
         Txt("Bill", 13f, C.Sec, capTop = 1670 - t, weight = FontWeight.Medium, left = 57)
-        Txt("EGP ${String.format(Locale.US, "%,.2f", d.bill.amountEgp)}", 24f, C.Ink, capTop = 1719 - t, weight = FontWeight.Bold, left = 58)
-        Txt("Due ${d.bill.due} \u00B7 autopay is ${if (d.bill.autopay) "on" else "off"}", 13f, C.Ter, capTop = 1801 - t, left = 57)
+        Txt("EGP ${String.format(Locale.US, "%,.2f", d.bill.amountEgp)}", 23f, C.Ink, capTop = 1719 - t, weight = FontWeight.Bold, left = 58)
+        Txt("Due ${d.bill.due}  \u200A\u00B7\u200A  autopay is ${if (d.bill.autopay) "on" else "off"}", 12f, C.Ter, capTop = 1801 - t, left = 57)
         Clickable(onPay, Modifier.align(Alignment.TopEnd).offset(x = -(54).px, y = (1704 - t).px).width(157.px).height(82.px).clip(RoundedCornerShape(50)).background(C.Blue)) {
             Box(Modifier.matchParentSizeCompat(), contentAlignment = Alignment.Center) {
                 androidx.compose.foundation.text.BasicText("Pay", style = androidx.compose.ui.text.TextStyle(fontSize = 15.sp3, color = Color.White, fontWeight = FontWeight.Medium))
@@ -165,16 +166,16 @@ fun Modifier.matchParentSizeCompat(): Modifier = this.fillMaxSize()
 @Composable
 private fun AddOnCard(name: String, leftGb: Double, expires: String, onClick: () -> Unit) {
     val shape = RoundedCornerShape(24.dp)
-    val t = 1882
-    Clickable(onClick, Modifier.fillMaxWidth().height(218.px).cardShadow(shape).background(C.White, shape)) {
+    val t = 1890
+    Clickable(onClick, Modifier.fillMaxWidth().height(222.px).cardShadow(shape).background(C.White, shape)) {
         Box(Modifier.fillMaxSize()) {
             Canvas(Modifier.fillMaxSize()) {
                 drawCircle(C.OrangeSoft, u(42f), androidx.compose.ui.geometry.Offset(u(162f - 72f), u(2000f - t)))
                 iconBolt(161f - 72f, 2000f - t, C.Orange)
                 iconChevron(948f - 72f, 2000f - t, C.Ter)
             }
-            Txt(name, 15.5f, C.Ink, capTop = 1953 - t, weight = FontWeight.SemiBold, left = 165)
-            Txt("${fmt1(leftGb)} GB left \u00B7 expires $expires", 13f, C.Sec, capTop = 2016 - t, left = 164)
+            Txt(name, 15f, C.Ink, capTop = 1953 - t, weight = FontWeight.SemiBold, left = 165)
+            Txt("${fmt1(leftGb)} GB left  \u200A\u00B7\u200A  expires $expires", 12.5f, C.Sec, capTop = 2016 - t, left = 164)
         }
     }
 }

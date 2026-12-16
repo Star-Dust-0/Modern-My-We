@@ -56,7 +56,7 @@ private fun MobileDataCard(d: LineData) {
     val shape = RoundedCornerShape(24.dp)
     val t = 450
     Box(Modifier.fillMaxWidth().height(738.px).cardShadow(shape).background(C.White, shape)) {
-        Txt("Mobile data", 19f, C.Ink, capTop = 509 - t, weight = FontWeight.Bold, left = 63)
+        Txt("Mobile data", 18f, C.Ink, capTop = 509 - t, weight = FontWeight.Bold, left = 63)
         Canvas(Modifier.fillMaxSize()) {
             ring(262f - 72f, 714f - t, 253f, 38f, d.data.fractionUsed, C.Blue, C.Track)
             drawRect(C.Divider, Offset(u(60f), u(900f - t)), Size(u(816f), u(2f)))
@@ -72,9 +72,9 @@ private fun MobileDataCard(d: LineData) {
         val pct = (d.data.fractionUsed * 100).toInt()
         Txt("$pct%", 18f, C.Ink, capTop = 682 - t, weight = FontWeight.Bold, centerX = 258 - 72 + 0)
         Txt("used", 10f, C.Ter, capTop = 741 - t, centerX = 258 - 72)
-        Txt("${f1(d.data.used)} GB used", 25f, C.Ink, capTop = 656 - t, weight = FontWeight.Bold, left = 446 - 72)
-        Txt("${f1(d.data.left)} GB left of ${d.data.total.toInt()} GB", 14f, C.Sec, capTop = 745 - t, left = 447 - 72)
-        Txt("Average ${f1(d.avgGbPerDay)} GB a day", 13f, C.Ter, capTop = 798 - t, left = 445 - 72)
+        Txt("${f1(d.data.used)} GB used", 24f, C.Ink, capTop = 656 - t, weight = FontWeight.Bold, left = 446 - 72)
+        Txt("${f1(d.data.left)} GB left of ${d.data.total.toInt()} GB", 13f, C.Sec, capTop = 745 - t, left = 447 - 72)
+        Txt("Average ${f1(d.avgGbPerDay)} GB a day", 12f, C.Ter, capTop = 798 - t, left = 445 - 72)
         Txt("LAST 15 DAYS", 10f, C.Ter, capTop = 932 - t, weight = FontWeight.Medium, left = 134 - 72, letterSpacing = 0.8f)
         Txt("2 Dec", 10f, C.Ter, capTop = 1159 - t, left = 133 - 72)
         Txt("9 Dec", 10f, C.Ter, capTop = 1159 - t, centerX = 540 - 72)
@@ -87,7 +87,7 @@ private fun CallsCard(d: LineData) {
     val shape = RoundedCornerShape(24.dp)
     val t = 1218
     Box(Modifier.fillMaxWidth().height(570.px).cardShadow(shape).background(C.White, shape)) {
-        Txt("Calls and messages", 19f, C.Ink, capTop = 1271 - t, weight = FontWeight.Bold, left = 62)
+        Txt("Calls and messages", 18f, C.Ink, capTop = 1271 - t, weight = FontWeight.Bold, left = 62)
         row(d.minutes, "Minutes", "min", C.Green, labelTop = 1371 - t, barY = 1422 - t, subTop = 1446 - t)
         row(d.messages, "Messages", "SMS", C.Purple, labelTop = 1515 - t, barY = 1566 - t, subTop = 1590 - t)
         row(d.intlMinutes, "International minutes", "min", C.Orange, labelTop = 1657 - t, barY = 1710 - t, subTop = 1734 - t)
@@ -97,9 +97,9 @@ private fun CallsCard(d: LineData) {
 @Composable
 private fun androidx.compose.foundation.layout.BoxScope.row(a: Allowance, name: String, unit: String, color: Color, labelTop: Int, barY: Int, subTop: Int) {
     Txt(name, 14f, C.Ink, capTop = labelTop, weight = FontWeight.SemiBold, left = 63)
-    Txt("${fi(a.used)} of ${fi(a.total)} $unit", 13f, C.Sec, capTop = labelTop - 2, right = 1008 - 945)
+    Txt("${fi(a.used)} of ${fi(a.total)} $unit", 12f, C.Sec, capTop = labelTop - 2, right = 1008 - 945)
     Canvas(Modifier.fillMaxSize()) { progressBar(60f, barY.toFloat(), 816f, 13f, a.fractionUsed, color, C.BarTrackStrong) }
-    Txt("${fi(a.left)} left", 13f, C.Ter, capTop = subTop, left = 63)
+    Txt("${fi(a.left)} left", 10.7f, C.Ter, capTop = subTop, left = 63)
 }
 
 @Composable
@@ -107,13 +107,13 @@ private fun WhereCard(d: LineData, onSeeAll: () -> Unit) {
     val shape = RoundedCornerShape(24.dp)
     val t = 1818
     Box(Modifier.fillMaxWidth().height(282.px).cardShadow(shape).background(C.White, shape)) {
-        Txt("Where it went", 17.5f, C.Ink, capTop = 1863 - t, weight = FontWeight.Bold, left = 61)
+        Txt("Where it went", 16f, C.Ink, capTop = 1863 - t, weight = FontWeight.Bold, left = 61)
         Clickable(onSeeAll, Modifier.align(Alignment.TopEnd).offset(x = -(55).px, y = (1857 - t).px).height(60.px).width(140.px)) {}
-        Txt("See all", 13f, C.Blue, capTop = 1867 - t, weight = FontWeight.Medium, right = 1008 - 944)
+        Txt("See all", 12f, C.Blue, capTop = 1867 - t, weight = FontWeight.Medium, right = 1008 - 944)
         val tops = listOf(1933, 1998, 2059)
         d.topApps.take(3).forEachIndexed { i, app ->
-            Txt(app.name, 14.5f, C.Ink, capTop = tops[i] - t, left = 62)
-            Txt("${f1(app.gb)} GB", 13f, C.Sec, capTop = tops[i] + 1 - t, right = 1008 - 945)
+            Txt(app.name, 13.3f, C.Ink, capTop = tops[i] - t, left = 62)
+            Txt("${f1(app.gb)} GB", 12.8f, C.Sec, capTop = tops[i] + 1 - t, right = 1008 - 945)
         }
     }
 }

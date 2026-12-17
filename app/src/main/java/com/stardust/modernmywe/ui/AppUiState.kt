@@ -16,6 +16,7 @@ enum class AppErrorKind {
     CodeNotAccepted,
     MissingCredentials,
     InvalidNumber,
+    ChooseServiceType,
     PortalChanged,
     Rejected,
     FingerprintsChanged,
@@ -48,6 +49,10 @@ data class AppUiState(
     val number: String = "",
     val password: String = "",
     val code: String = "",
+    /** The service types the portal's own page offered for this number, in its own words. */
+    val serviceTypes: List<String> = emptyList(),
+    /** The one the user picked; null until they do, and never guessed by the app. */
+    val serviceType: String? = null,
     val busy: Boolean = false,
     val demo: Boolean = false,
     val note: AppNote? = null,

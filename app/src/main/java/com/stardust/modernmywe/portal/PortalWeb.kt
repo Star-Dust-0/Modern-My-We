@@ -195,7 +195,11 @@ object PortalHooks {
             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
                 bridge.setFailed(false)
                 bridge.onPageStarted()
-                if (!docStart && isAllowed(url)) view.evaluateJavascript(SCRIPT, null)
+                // Injected on every page as well as at document start: the hook guards itself with
+                // __weHooked, and a document-start script that does not apply to a frame leaves the
+                // app blind to every response the page receives - which reads as a sign-in that
+                // never answers.
+                if (isAllowed(url)) view.evaluateJavascript(SCRIPT, null)
             }
         }
         return wv

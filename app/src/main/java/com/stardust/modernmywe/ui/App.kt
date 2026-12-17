@@ -79,7 +79,10 @@ private fun AppContent(launch: Launch, dark: Boolean) {
     Box(Modifier.fillMaxSize().background(c.bg)) {
         if (!s.demo) {
             AndroidView(
-                modifier = if (s.showSite) Modifier.fillMaxSize().statusBarsPadding() else Modifier.size(1.dp).alpha(0f),
+                // The page is laid out at the real screen size even while the app's own screen is on top:
+                // a one-pixel viewport makes the portal's own layout degenerate, and the page then
+                // never renders the parts the app has to read.
+                modifier = if (s.showSite) Modifier.fillMaxSize().statusBarsPadding() else Modifier.fillMaxSize().alpha(0f),
                 factory = { view ->
                     PortalHooks.create(view, vm.bridge).also { web ->
                         vm.attach(web)
@@ -165,6 +168,7 @@ private fun AppContent(launch: Launch, dark: Boolean) {
                     canClear = !s.demo && s.hasSavedCreds,
                     serviceTypes = s.serviceTypes,
                     serviceType = s.serviceType,
+                    readingTypes = s.readingServiceTypes,
                     onNumber = { vm.onNumber(it) },
                     onServiceType = { vm.onServiceType(it) },
                     onPassword = { vm.onPassword(it) },

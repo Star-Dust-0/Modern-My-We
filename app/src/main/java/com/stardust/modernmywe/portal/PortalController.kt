@@ -1,6 +1,7 @@
 package com.stardust.modernmywe.portal
 
 import android.webkit.CookieManager
+import android.util.Log
 import android.webkit.WebView
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -149,7 +150,9 @@ class PortalController(private val bridge: PortalBridge) {
         bridge.clear()
         bridge.clearCaptcha()
         bridge.setFailed(false)
-        w.loadUrl(PortalHooks.HOME)
+        // The page is loaded when the app starts and again while he types; reloading it here would
+        // throw away a page that is already showing the form.
+        if (!formReady()) w.loadUrl(PortalHooks.HOME)
         val out = withTimeoutOrNull(ATTEMPT_MS) {
             val settled = waitFor(STEP_MS) {
                 hasData() || bridge.failed.value || (probe()?.optBoolean("inputs") == true)
@@ -200,6 +203,43 @@ class PortalController(private val bridge: PortalBridge) {
         if (!ready) return false
         val pressed = try { JSONObject(eval(LoginJs.PRESS)) } catch (e: Exception) { null }
         return pressed?.optBoolean("pressed") == true
+    }
+
+    /** Whether the portal's own form is on the page right now. */
+    private suspend fun formReady(): Boolean =
+        try { probe()?.optBoolean("inputs") == true } catch (e: Exception) { false }
+
+    /**
+     * Types the number into the portal's own page and reports the service types it offers, as soon
+     * as it offers them. The page is a large app on a phone connection, so this keeps listening
+     * instead of deciding after one look, and it loads the page itself when it is not up yet.
+     */
+    suspend fun watchServiceTypes(number: String, onTypes: (List<String>) -> Unit): List<String> {
+        val w = awaitPage(PAGE_MS) ?: return emptyList()
+        if (!formReady()) {
+            w.loadUrl(PortalHooks.HOME)
+            if (!waitFor(STEP_MS) { formReady() }) {
+                Log.i(TAG, "watch: the form never appeared")
+                return emptyList()
+            }
+        }
+        val typed = try { JSONObject(eval(LoginJs.setNumber(number))) } catch (e: Exception) { null }
+        if (typed?.optBoolean("form") != true) {
+            Log.i(TAG, "watch: no service-number input on the page")
+            return emptyList()
+        }
+        val started = System.currentTimeMillis()
+        while (System.currentTimeMillis() - started < SERVICE_WATCH_MS) {
+            val options = readServiceTypes()
+            if (options.isNotEmpty()) {
+                Log.i(TAG, "watch: ${options.size} service types after ${System.currentTimeMillis() - started} ms")
+                onTypes(options)
+                return options
+            }
+            delay(SERVICE_WATCH_STEP_MS)
+        }
+        Log.i(TAG, "watch: the page offered no service types in $SERVICE_WATCH_MS ms")
+        return emptyList()
     }
 
     /**
@@ -293,7 +333,9 @@ class PortalController(private val bridge: PortalBridge) {
         val w = web ?: return false
         bridge.clear()
         bridge.setFailed(false)
-        w.loadUrl(PortalHooks.HOME)
+        // The page is loaded when the app starts and again while he types; reloading it here would
+        // throw away a page that is already showing the form.
+        if (!formReady()) w.loadUrl(PortalHooks.HOME)
         return waitFor(STEP_MS) { hasData() || bridge.failed.value } && hasData()
     }
 
@@ -327,6 +369,12 @@ class PortalController(private val bridge: PortalBridge) {
 
         /** How long the page may take to render its service-type selector after the number. */
         private const val SERVICE_FIND_MS = 8_000L
+
+        /** How long the app keeps listening for that selector on a slow phone connection. */
+        private const val SERVICE_WATCH_MS = 90_000L
+        private const val SERVICE_WATCH_STEP_MS = 3_000L
+
+        private const val TAG = "MMW"
         private const val SETTLE_MS = 900L
         private const val CAPTCHA_MS = 6_000L
         private const val TICK_FLOOR_MS = 2_000L

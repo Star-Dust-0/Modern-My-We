@@ -76,6 +76,7 @@ fun LoginScreen(
     canClear: Boolean,
     serviceTypes: List<String>,
     serviceType: String?,
+    readingTypes: Boolean = false,
     onNumber: (String) -> Unit,
     onServiceType: (String) -> Unit,
     onPassword: (String) -> Unit,
@@ -120,10 +121,14 @@ fun LoginScreen(
             )
         }
 
-        if (serviceTypes.isNotEmpty()) {
+        if (serviceTypes.isNotEmpty() || readingTypes) {
             Spacer(Modifier.height(LoginCardGap))
             LoginCard(stringResource(R.string.section_service_type)) {
-                ServiceTypeSelector(selected = serviceType, onOpen = { sheetOpen = true })
+                ServiceTypeSelector(
+                    selected = serviceType,
+                    reading = readingTypes && serviceTypes.isEmpty(),
+                    onOpen = { sheetOpen = true },
+                )
             }
         }
 
@@ -313,23 +318,33 @@ private fun LoginField(
 
 /** The service-type field: the page's own answer once chosen, its chevron while it waits. */
 @Composable
-private fun ServiceTypeSelector(selected: String?, onOpen: () -> Unit) {
+private fun ServiceTypeSelector(selected: String?, reading: Boolean, onOpen: () -> Unit) {
     val c = appColors()
     val shape = RoundedCornerShape(15.dp)
-    Clickable(onClick = onOpen, modifier = Modifier.fillMaxWidth().clip(shape).background(c.blueSoft)) {
+    Clickable(
+        onClick = onOpen,
+        enabled = !reading,
+        modifier = Modifier.fillMaxWidth().clip(shape).background(c.blueSoft),
+    ) {
         Row(
             Modifier.fillMaxWidth().height(49.dp).padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Body(
-                selected ?: stringResource(R.string.service_type_hint),
+                when {
+                    reading -> stringResource(R.string.reading_service_types)
+                    selected != null -> selected
+                    else -> stringResource(R.string.service_type_hint)
+                },
                 17f,
                 if (selected == null) c.sec else c.ink,
                 FontWeight.SemiBold,
                 Modifier.weight(1f),
             )
-            Spacer(Modifier.width(12.dp))
-            Canvas(Modifier.size(18.dp)) { iconChevron(27f, 27f, c.sec) }
+            if (!reading) {
+                Spacer(Modifier.width(12.dp))
+                Canvas(Modifier.size(18.dp)) { iconChevron(27f, 27f, c.sec) }
+            }
         }
     }
 }

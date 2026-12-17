@@ -19,6 +19,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import javax.crypto.Cipher
@@ -50,6 +52,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     val bridge = PortalBridge()
     private val controller = PortalController(bridge)
+
+    /** The background read of the page's service-type list for the number being typed. */
+    private var typeWatch: Job? = null
 
     private val _state = MutableStateFlow(AppUiState())
     val state: StateFlow<AppUiState> = _state.asStateFlow()
@@ -118,6 +123,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 },
                 hasSavedCreds = !launch.demo && Vault.hasSaved(app),
             )
+        }
+        if (launch.number.isNotBlank()) {
+            // A real read of the live portal for a number handed in on the command line.
+            _state.update { it.copy(phase = AppPhase.Login, number = launch.number) }
+            watchTypes(launch.number)
+            return
         }
         if (launch.demo) {
             _state.update {
@@ -360,7 +371,32 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- small intents -------------------------------------------------------------------
 
-    fun onNumber(v: String) { _state.update { it.copy(number = v) } }
+    fun onNumber(v: String) {
+        _state.update { it.copy(number = v, serviceType = null) }
+        watchTypes(v)
+    }
+
+    /**
+     * Reads the portal's own service-type list while he types, so the card is already there when he
+     * looks for it. The page is a large app on a phone connection, so this keeps listening for a
+     * while instead of deciding after one look; a late list still lands in the state.
+     */
+    private fun watchTypes(v: String) {
+        typeWatch?.cancel()
+        val n = v.trim()
+        if (n.length < 8) {
+            _state.update { it.copy(serviceTypes = emptyList(), readingServiceTypes = false) }
+            return
+        }
+        typeWatch = viewModelScope.launch {
+            delay(500)
+            _state.update { it.copy(readingServiceTypes = true) }
+            val found = controller.watchServiceTypes(n) { types ->
+                _state.update { s -> s.copy(serviceTypes = types, readingServiceTypes = false) }
+            }
+            _state.update { it.copy(serviceTypes = found, readingServiceTypes = false) }
+        }
+    }
 
     fun onPassword(v: String) { _state.update { it.copy(password = v) } }
 

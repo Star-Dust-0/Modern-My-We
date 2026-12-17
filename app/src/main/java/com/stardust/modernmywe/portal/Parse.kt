@@ -16,8 +16,11 @@ import org.json.JSONObject
 object PortalParser {
     private const val MONEY = 10000.0
 
+    /** The path of a captured URL. Parsed without Android so the parser stays testable on the JVM. */
+    private fun pathOf(url: String): String = try { java.net.URI(url).path.orEmpty() } catch (e: Exception) { "" }
+
     private fun latest(items: List<Captured>, suffix: String): Captured? =
-        items.lastOrNull { it.status == 200 && android.net.Uri.parse(it.url).path.orEmpty().endsWith(suffix) }
+        items.lastOrNull { it.status == 200 && pathOf(it.url).endsWith(suffix) }
 
     private fun obj(text: String): JSONObject? = try { JSONObject(text) } catch (e: Exception) { null }
 
@@ -57,7 +60,7 @@ object PortalParser {
         val recharges = ArrayList<Recharge>()
         val seen = HashSet<String>()
         for (c in items) {
-            if (c.status != 200 || !android.net.Uri.parse(c.url).path.orEmpty().endsWith("queryRechargeLogCz")) continue
+            if (c.status != 200 || !pathOf(c.url).endsWith("queryRechargeLogCz")) continue
             val root = obj(c.body) ?: continue
             if (root.optJSONObject("header")?.optString("retCode") != "0") continue
             val rl = root.optJSONObject("body")?.arrayOrNull("rechargeList") ?: continue

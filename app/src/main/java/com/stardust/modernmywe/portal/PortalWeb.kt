@@ -28,24 +28,36 @@ class PortalBridge {
     private val _responses = MutableStateFlow<List<Captured>>(emptyList())
     val responses: StateFlow<List<Captured>> = _responses
 
+    /**
+     * Bumped on every page event and every captured response. The sign-in flow waits on this
+     * instead of sleeping in a fixed loop: a change wakes it, and a quiet page just stays quiet.
+     */
+    private val _tick = MutableStateFlow(0L)
+    val tick: StateFlow<Long> = _tick
+    private fun bump() { _tick.value = _tick.value + 1 }
+
     @JavascriptInterface
     fun onResponse(method: String, url: String, status: Int, body: String, requestBody: String) {
         val item = Captured(method, url, status, body.take(MAX_BODY), System.currentTimeMillis(), requestBody.take(20_000))
         _responses.value = (_responses.value + item).takeLast(MAX_KEPT)
+        bump()
     }
 
     fun clear() { _responses.value = emptyList() }
 
+    fun onPageStarted() { bump() }
+    fun onPageFinished() { bump() }
+
     private val _failed = MutableStateFlow(false)
     /** True when the last main-frame page load failed, so the app can offer a retry instead of waiting. */
     val failed: StateFlow<Boolean> = _failed
-    fun setFailed(v: Boolean) { _failed.value = v }
+    fun setFailed(v: Boolean) { _failed.value = v; bump() }
 
     // The verification image the page asked for, captured on its way in so the app can draw it
     // in its own card. It is one picture, never a page, and it is dropped when a login finishes.
     private val _captcha = MutableStateFlow<ByteArray?>(null)
     val captcha: StateFlow<ByteArray?> = _captcha
-    fun setCaptcha(bytes: ByteArray) { _captcha.value = bytes }
+    fun setCaptcha(bytes: ByteArray) { _captcha.value = bytes; bump() }
     fun clearCaptcha() { _captcha.value = null }
 
     companion object {
@@ -176,8 +188,13 @@ object PortalHooks {
                 if (request.isForMainFrame) bridge.setFailed(true)
             }
 
+            override fun onPageFinished(view: WebView, url: String?) {
+                bridge.onPageFinished()
+            }
+
             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
                 bridge.setFailed(false)
+                bridge.onPageStarted()
                 if (!docStart && isAllowed(url)) view.evaluateJavascript(SCRIPT, null)
             }
         }

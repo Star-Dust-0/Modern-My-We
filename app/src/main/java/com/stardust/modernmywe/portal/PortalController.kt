@@ -10,6 +10,18 @@ import org.json.JSONObject
 import kotlin.coroutines.resume
 
 /** What one attempt at the portal ended in. */
+/** Why an attempt at the portal did not end in data. */
+enum class PortalError {
+    NoPage,
+    Offline,
+    NoAnswer,
+    Slow,
+    CodeNotAccepted,
+    MissingCredentials,
+    PortalChanged,
+    Rejected,
+}
+
 sealed class PortalResult {
     /** The line data is on its way through [PortalBridge.responses]. */
     object Ready : PortalResult()
@@ -17,8 +29,8 @@ sealed class PortalResult {
     /** The portal asked for the picture's code; [image] is the picture it is showing. */
     data class NeedsCaptcha(val image: ByteArray?) : PortalResult()
 
-    /** Something the user has to act on, in words they can act on. */
-    data class Failed(val message: String) : PortalResult()
+    /** Something the user has to act on. The screen turns the reason into words in their language. */
+    data class Failed(val error: PortalError, val detail: String? = null) : PortalResult()
 }
 
 /**
@@ -115,7 +127,7 @@ class PortalController(private val bridge: PortalBridge) {
      * session answers with data straight away; an expired one shows the form, which is filled here.
      */
     suspend fun signIn(number: String, password: String): PortalResult {
-        val w = awaitPage(PAGE_MS) ?: return PortalResult.Failed(NO_PAGE)
+        val w = awaitPage(PAGE_MS) ?: return PortalResult.Failed(PortalError.NoPage)
         bridge.clear()
         bridge.clearCaptcha()
         bridge.setFailed(false)
@@ -125,13 +137,14 @@ class PortalController(private val bridge: PortalBridge) {
                 hasData() || bridge.failed.value || (probe()?.optBoolean("inputs") == true)
             }
             if (hasData()) return@withTimeoutOrNull PortalResult.Ready
-            if (bridge.failed.value) return@withTimeoutOrNull PortalResult.Failed(OFFLINE)
-            if (!settled) return@withTimeoutOrNull PortalResult.Failed(NO_ANSWER)
-            if (number.isBlank() || password.isBlank()) return@withTimeoutOrNull PortalResult.Failed(MISSING_CREDS)
-            eval(LoginJs.fill(number, password))
+            if (bridge.failed.value) return@withTimeoutOrNull PortalResult.Failed(PortalError.Offline)
+            if (!settled) return@withTimeoutOrNull PortalResult.Failed(PortalError.NoAnswer)
+            if (number.isBlank() || password.isBlank()) return@withTimeoutOrNull PortalResult.Failed(PortalError.MissingCredentials)
+            val filled = try { JSONObject(eval(LoginJs.fill(number, password))) } catch (e: Exception) { null }
+            if (filled != null && !filled.optBoolean("form")) return@withTimeoutOrNull PortalResult.Failed(PortalError.PortalChanged)
             awaitSignInResult()
         }
-        return out ?: PortalResult.Failed(SLOW)
+        return out ?: PortalResult.Failed(PortalError.Slow)
     }
 
     /** Watches the page after the form was sent: data, an error line, or the picture's dialog. */
@@ -152,17 +165,17 @@ class PortalController(private val bridge: PortalBridge) {
             false
         }
         if (hasData()) return PortalResult.Ready
-        if (bridge.failed.value) return PortalResult.Failed(OFFLINE)
+        if (bridge.failed.value) return PortalResult.Failed(PortalError.Offline)
         image?.let { return PortalResult.NeedsCaptcha(it) }
         failure?.let { return PortalResult.Failed(it) }
-        return PortalResult.Failed(if (settled) NOT_ACCEPTED else SLOW)
+        return PortalResult.Failed(if (settled) PortalError.CodeNotAccepted else PortalError.Slow)
     }
 
     /** Types the code the user read into the page's own dialog and confirms it. */
     suspend fun submitCaptcha(code: String): PortalResult {
-        if (web == null) return PortalResult.Failed(NO_PAGE)
+        if (web == null) return PortalResult.Failed(PortalError.NoPage)
         eval(LoginJs.submitCaptcha(code))
-        val out = withTimeoutOrNull(STEP_MS) { awaitSignInResult() } ?: PortalResult.Failed(SLOW)
+        val out = withTimeoutOrNull(STEP_MS) { awaitSignInResult() } ?: PortalResult.Failed(PortalError.Slow)
         if (out is PortalResult.Ready) return out
         // The portal keeps its dialog open on a wrong code, so ask it for a fresh picture.
         val fresh = refreshCaptcha()
@@ -215,11 +228,5 @@ class PortalController(private val bridge: PortalBridge) {
         private const val CAPTCHA_MS = 6_000L
         private const val TICK_FLOOR_MS = 2_000L
 
-        const val NO_PAGE = "The portal page could not start."
-        const val OFFLINE = "Can't reach my.te.eg. Check your connection and try again."
-        const val NO_ANSWER = "The portal did not answer. Check your connection and try again."
-        const val SLOW = "my.te.eg is taking too long to answer. Try again in a minute."
-        const val NOT_ACCEPTED = "That code was not accepted."
-        const val MISSING_CREDS = "Enter your service number and password."
     }
 }

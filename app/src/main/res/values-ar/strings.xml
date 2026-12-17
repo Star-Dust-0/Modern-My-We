@@ -63,4 +63,27 @@
     <string name="renews_label">بيتجدد %1$s</string>
     <string name="days_to_renewal">بعد %1$d يوم</string>
     <string name="no_plan">البوابة مرجّعتش باقة للخط ده</string>
+    <string name="invalid_number">اكتب رقم الخدمة 11 رقم، زي 01012345678.</string>
+    <string name="switch_line_note">بدّل الخط على my.te.eg وبعدين ارجع.</string>
+    <string name="portal_changed">صفحة الدخول في البوابة اتغيّرت، فالتطبيق فتح my.te.eg نفسه.</string>
+    <string name="total_recharged">إجمالي %1$s ج.م في %2$d شحنة</string>
+    <string name="active_line">الخط الحالي</string>
+    <string name="signed_out">خرجت، والبيانات المحفوظة اتمسحت.</string>
+    <string name="switch_line">تبديل الخط</string>
+    <string name="settings">التطبيق</string>
+    <string name="err_no_page">صفحة البوابة مجابتش.</string>
+    <string name="err_offline">مش قادر أوصل لـ my.te.eg. اتأكد من النت وحاول تاني.</string>
+    <string name="err_no_answer">البوابة مردّتش. اتأكد من النت وحاول تاني.</string>
+    <string name="err_slow">my.te.eg بياخد وقت طويل. حاول تاني بعد دقيقة.</string>
+    <string name="err_code">الكود مش مقبول.</string>
+    <string name="err_missing">اكتب رقم الخدمة وكلمة السر.</string>
+    <string name="err_rejected">الدخول فشل. راجع رقم الخدمة وكلمة السر.</string>
+    <string name="err_portal_changed">صفحة الدخول اتغيّرت، فالتطبيق فتح my.te.eg نفسه.</string>
+    <string name="err_fingerprints">البصمات اتغيّرت، فالدخول المحفوظ اتمسح. سجّل الدخول تاني.</string>
+    <string name="err_unreadable">مش قادر أقرا الدخول المحفوظ. سجّل الدخول تاني.</string>
+    <string name="err_unlock_cancelled">فتح القفل اتلغى.</string>
+    <string name="err_no_biometric">فتح القفل بالبصمة مقفول على الموبايل ده. سجّل الدخول تاني.</string>
+    <string name="note_save_unavailable">فتح القفل بالبصمة مقفول، فالدخول ماتحفظش.</string>
+    <string name="note_save_failed">مش قادر أحفظ الدخول.</string>
+    <string name="note_not_saved">ماتحفظش. تقدر تسجّل الدخول تاني المرة الجاية.</string>
 </resources>

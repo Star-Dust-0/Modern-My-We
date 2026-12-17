@@ -6,9 +6,11 @@ import android.webkit.WebView
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.stardust.modernmywe.data.LineCache
 import com.stardust.modernmywe.demo.Demos
 import com.stardust.modernmywe.portal.PortalBridge
 import com.stardust.modernmywe.portal.PortalController
+import com.stardust.modernmywe.portal.PortalError
 import com.stardust.modernmywe.portal.PortalParser
 import com.stardust.modernmywe.portal.PortalResult
 import com.stardust.modernmywe.security.Unlock
@@ -63,8 +65,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             bridge.responses.collect { items ->
                 val parsed = PortalParser.parse(items) ?: return@collect
+                val at = System.currentTimeMillis()
+                LineCache.save(getApplication(), parsed, at)
                 _state.update {
-                    it.copy(lineData = parsed, lastUpdatedMillis = System.currentTimeMillis())
+                    it.copy(lineData = parsed, lastUpdatedMillis = at, fromCache = false, error = null)
                 }
                 if (!rechargeRequested) {
                     rechargeRequested = true
@@ -83,7 +87,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     if (it.demo) it else it.copy(
                         busy = false,
                         isRefreshing = false,
-                        error = PortalController.OFFLINE,
+                        error = AppError(AppErrorKind.Offline),
                         phase = if (it.phase == AppPhase.Ready) AppPhase.Ready else AppPhase.Login,
                     )
                 }
@@ -120,7 +124,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     },
                     lineData = Demos.line(),
                     captchaBytes = if (launch.screen == "login" || launch.screen == "login_error") Demos.captcha() else null,
-                    error = if (launch.screen == "login_error") "The verification code is not correct. Enter the new one." else null,
+                    error = if (launch.screen == "login_error") AppError(AppErrorKind.CodeNotAccepted) else null,
                 )
             }
             return
@@ -130,7 +134,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         if (!Unlock.available(app)) {
-            _state.update { it.copy(phase = AppPhase.Login, error = "Fingerprint unlock is off on this phone. Sign in again.") }
+            _state.update { it.copy(phase = AppPhase.Login, error = AppError(AppErrorKind.NoBiometric)) }
             return
         }
         unlock()
@@ -147,13 +151,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         } catch (e: KeyPermanentlyInvalidatedException) {
             Vault.wipe(app)
             _state.update {
-                it.copy(phase = AppPhase.Login, busy = false, hasSavedCreds = false, error = "Your fingerprints changed, so the saved sign-in was cleared. Sign in again.")
+                it.copy(phase = AppPhase.Login, busy = false, hasSavedCreds = false, error = AppError(AppErrorKind.FingerprintsChanged))
             }
             return
         } catch (e: Exception) {
             Vault.wipe(app)
             _state.update {
-                it.copy(phase = AppPhase.Login, busy = false, hasSavedCreds = false, error = "The saved sign-in could not be unlocked. Sign in again.")
+                it.copy(phase = AppPhase.Login, busy = false, hasSavedCreds = false, error = AppError(AppErrorKind.VaultUnreadable))
             }
             return
         }
@@ -164,16 +168,27 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 if (creds == null) {
                     Vault.wipe(app)
                     _state.update {
-                        it.copy(phase = AppPhase.Login, busy = false, hasSavedCreds = false, error = "The saved sign-in could not be read. Sign in again.")
+                        it.copy(phase = AppPhase.Login, busy = false, hasSavedCreds = false, error = AppError(AppErrorKind.VaultUnreadable))
                     }
                 } else {
                     session = creds
-                    _state.update { it.copy(number = creds.number, busy = false, phase = AppPhase.Working) }
+                    // The last line the portal sent is shown at once, then refreshed from the portal.
+                    val cached = LineCache.load(app)
+                    _state.update {
+                        it.copy(
+                            number = creds.number,
+                            busy = false,
+                            phase = AppPhase.Working,
+                            lineData = cached?.data ?: it.lineData,
+                            lastUpdatedMillis = cached?.atMillis ?: it.lastUpdatedMillis,
+                            fromCache = cached != null,
+                        )
+                    }
                     signIn(creds)
                 }
             },
             onFail = {
-                _state.update { it.copy(busy = false, phase = AppPhase.Locked, error = "Unlock was cancelled.") }
+                _state.update { it.copy(busy = false, phase = AppPhase.Locked, error = AppError(AppErrorKind.UnlockCancelled)) }
             },
         )
     }
@@ -194,7 +209,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         if (s.number.isBlank() || s.password.isBlank()) {
-            _state.update { it.copy(error = "Enter your service number and password.") }
+            _state.update { it.copy(error = AppError(AppErrorKind.MissingCredentials)) }
+            return
+        }
+        val digits = s.number.filter { it.isDigit() }
+        if (digits.length !in 10..11 || !(digits.startsWith("01") || digits.startsWith("1"))) {
+            _state.update { it.copy(error = AppError(AppErrorKind.InvalidNumber)) }
             return
         }
         val creds = Creds(s.number, s.password)
@@ -236,23 +256,44 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             is PortalResult.NeedsCaptcha -> _state.update {
                 it.copy(phase = AppPhase.Login, busy = false, captchaBytes = result.image, code = "")
             }
-            is PortalResult.Failed -> _state.update {
-                it.copy(phase = AppPhase.Login, busy = false, error = result.message)
+            is PortalResult.Failed -> {
+                val error = AppError(errorKind(result.error), result.detail)
+                if (result.error == PortalError.PortalChanged) {
+                    // The page no longer offers the form this app knows how to fill: show it instead.
+                    controller.openSite()
+                    _state.update { it.copy(phase = AppPhase.Login, busy = false, showSite = true, error = error, note = AppNote.PortalChanged) }
+                } else {
+                    _state.update {
+                        val keepCache = it.fromCache && it.lineData != null
+                        it.copy(phase = if (keepCache) AppPhase.Ready else AppPhase.Login, busy = false, error = error)
+                    }
+                }
             }
         }
+    }
+
+    private fun errorKind(e: PortalError): AppErrorKind = when (e) {
+        PortalError.NoPage -> AppErrorKind.NoPage
+        PortalError.Offline -> AppErrorKind.Offline
+        PortalError.NoAnswer -> AppErrorKind.NoAnswer
+        PortalError.Slow -> AppErrorKind.Slow
+        PortalError.CodeNotAccepted -> AppErrorKind.CodeNotAccepted
+        PortalError.MissingCredentials -> AppErrorKind.MissingCredentials
+        PortalError.PortalChanged -> AppErrorKind.PortalChanged
+        PortalError.Rejected -> AppErrorKind.Rejected
     }
 
     private fun saveCreds(creds: Creds) {
         val app = getApplication<Application>()
         val act = host
         if (act == null || !Unlock.available(app)) {
-            _state.update { it.copy(note = "Fingerprint unlock is off on this phone, so the sign-in was not saved.") }
+            _state.update { it.copy(note = AppNote.SaveUnavailable) }
             return
         }
         val cipher = try {
             Vault.encryptCipher()
         } catch (e: Exception) {
-            _state.update { it.copy(note = "The sign-in could not be saved.") }
+            _state.update { it.copy(note = AppNote.SaveFailed) }
             return
         }
         Unlock.prompt(
@@ -260,9 +301,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             onOk = { ok ->
                 runCatching { Vault.store(app, ok, creds.toJson()) }
                     .onSuccess { _state.update { it.copy(hasSavedCreds = true) } }
-                    .onFailure { _state.update { it.copy(note = "The sign-in could not be saved.") } }
+                    .onFailure { _state.update { it.copy(note = AppNote.SaveFailed) } }
             },
-            onFail = { _state.update { it.copy(note = "Not saved. You can sign in again next time.") } },
+            onFail = { _state.update { it.copy(note = AppNote.NotSaved) } },
         )
     }
 
@@ -278,24 +319,28 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 if (creds != null) {
                     applyResult(controller.signIn(creds.number, creds.password))
                 } else {
-                    _state.update { it.copy(error = PortalController.NO_ANSWER, phase = AppPhase.Login) }
+                    _state.update { it.copy(error = AppError(AppErrorKind.NoAnswer), phase = AppPhase.Login) }
                 }
             }
             _state.update { it.copy(isRefreshing = false) }
         }
     }
 
-    fun clearSaved() {
+    fun signOut() {
         val app = getApplication<Application>()
         Vault.wipe(app)
+        LineCache.clear(app)
         controller.clearCookies()
         session = null
         pendingSave = null
         rechargeRequested = false
         _state.update {
-            AppUiState(demo = it.demo, hasSavedCreds = false, phase = AppPhase.Login, note = "Saved sign-in and session cleared.")
+            AppUiState(demo = it.demo, hasSavedCreds = false, phase = AppPhase.Login, note = AppNote.SignedOut)
         }
     }
+
+    /** The sign-in screen's own clear action. */
+    fun clearSaved() = signOut()
 
     // ---- small intents -------------------------------------------------------------------
 
@@ -307,7 +352,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun selectTab(i: Int) { _state.update { it.copy(tab = i) } }
 
-    fun selectLine(i: Int) { _state.update { it.copy(selectedLineIndex = i) } }
+    /**
+     * Picks a line from the account list. The portal's own page owns the switch, so choosing a
+     * different line opens it there instead of guessing at its controls.
+     */
+    fun selectLine(i: Int) {
+        val s = _state.value
+        val same = s.lineData?.lines?.getOrNull(i)?.number == s.lineData?.number
+        _state.update { it.copy(selectedLineIndex = i) }
+        if (!same) {
+            controller.openSite()
+            _state.update { it.copy(showSite = true, note = AppNote.SwitchLine) }
+        }
+    }
 
     fun openSite() {
         controller.openSite()

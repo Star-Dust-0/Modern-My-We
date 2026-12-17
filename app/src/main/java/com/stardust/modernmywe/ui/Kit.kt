@@ -1,12 +1,18 @@
 package com.stardust.modernmywe.ui
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.material.ripple.rememberRipple
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -15,45 +21,19 @@ import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.text.BasicText
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 
 /**
- * Design units. The approved renders are 1080 x 2400 px, which is 360 x 800 dp at density 3.0.
- * Every number in the UI is a pixel measured from the render, divided by 3.
+ * The approved renders are 1080 x 2400 px at density 3.0. Icons and rings are still drawn in
+ * those design pixels; layout is expressed in dp and sp so it adapts to the screen and the font size.
  */
-val Int.px: Dp get() = (this / 3f).dp
-val Float.px: Dp get() = (this / 3f).dp
-
-/** Design px to real px inside a DrawScope. */
 fun DrawScope.u(v: Float): Float = v * density / 3f
 fun DrawScope.u(v: Int): Float = u(v.toFloat())
-
-object C {
-    val Bg = Color(0xFFF4F5F8)
-    val BgBottom = Color(0xFFEEF0F5)
-    val Ink = Color(0xFF101114)
-    val Sec = Color(0xFF6C6F78)
-    val Ter = Color(0xFF9A9DA5)
-    val Blue = Color(0xFF3E7BFA)
-    val BlueSoft = Color(0xFFE9F0FF)
-    val Green = Color(0xFF17B26A)
-    val Purple = Color(0xFF5B4AE6)
-    val Orange = Color(0xFFE89816)
-    val OrangeSoft = Color(0xFFFFF1DC)
-    val Track = Color(0xFFE9EAEF)
-    val BarTrack = Color(0xFFF6F7FB)
-    val Dot = Color(0xFFDCDEE4)
-    val NavIcon = Color(0xFF989BA4)
-    val Divider = Color(0xFFEDEEF2)
-    val BarTrackStrong = Color(0xFFEBECF1)
-    val FieldBg = Color(0xFFF6F7FA)
-    val FieldBorder = Color(0xFFE8E9EE)
-    val Red = Color(0xFFD92D20)
-    val White = Color.White
-}
 
 /** Soft card shadow tuned against the render. */
 fun Modifier.cardShadow(shape: Shape): Modifier = this.shadow(
@@ -64,46 +44,74 @@ fun Modifier.cardShadow(shape: Shape): Modifier = this.shadow(
     spotColor = Color(0x331B2A50),
 )
 
-/**
- * Text placed by the ink position measured in the render.
- * [capTop] is the top of the capital letters in design px from the container top.
- * [left] / [right] / [centerX] place the ink edge; only one is used.
- */
+/** A whole row or card that can be pressed: standard ripple, a button role, and a 48 dp target. */
 @Composable
-fun BoxScope.Txt(
+fun Clickable(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    role: Role = Role.Button,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    Box(
+        modifier
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .clickable(
+                enabled = enabled,
+                role = role,
+                indication = rememberRipple(),
+                interactionSource = remember { MutableInteractionSource() },
+                onClick = onClick,
+            ),
+    ) { content() }
+}
+
+/** A text size in sp, for the few places that need the unit itself. */
+val Int.sp3 get() = androidx.compose.ui.unit.TextUnit(this.toFloat(), androidx.compose.ui.unit.TextUnitType.Sp)
+
+/** One line of text in the app's own type scale; sizes are sp, so the system font size applies. */
+@Composable
+fun Body(
     text: String,
     size: Float,
     color: Color,
-    capTop: Int,
     weight: FontWeight = FontWeight.Normal,
-    left: Int? = null,
-    right: Int? = null,
-    centerX: Int? = null,
-    containerWidthPx: Int = 936,
-    letterSpacing: Float = 0f,
-    dx: Float = 0f,
-    dy: Float = 0f,
-    maxWidthPx: Int? = null,
+    modifier: Modifier = Modifier,
+    maxLines: Int = Int.MAX_VALUE,
+    align: TextAlign = TextAlign.Start,
 ) {
-    val y = (capTop / 3f + dy + 0.4f) - 0.217f * size
-    val mod = when {
-        right != null -> Modifier.align(Alignment.TopEnd).offset(x = -(right / 3f + dx).dp, y = y.dp)
-        centerX != null -> Modifier.align(Alignment.TopCenter).offset(x = ((centerX - containerWidthPx / 2f) / 3f + dx).dp, y = y.dp)
-        else -> Modifier.align(Alignment.TopStart).offset(x = ((left ?: 0) / 3f + dx - 0.04f * size).dp, y = y.dp)
-    }
     BasicText(
         text = text,
-        modifier = if (maxWidthPx != null) mod.widthIn(max = (maxWidthPx / 3f).dp) else mod,
-        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        modifier = modifier,
         style = TextStyle(
             fontSize = size.sp,
             color = color,
             fontWeight = weight,
-            letterSpacing = letterSpacing.sp,
-            textAlign = TextAlign.Start,
+            textAlign = align,
             platformStyle = PlatformTextStyle(includeFontPadding = false),
         ),
-        softWrap = false,
-        maxLines = 1,
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis,
     )
+}
+
+/** Direction-aware glyphs (back, chevron) flip with the layout direction. */
+@Composable
+fun Modifier.mirrorInRtl(): Modifier {
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    return if (rtl) this.scale(scaleX = -1f, scaleY = 1f) else this
+}
+
+/** The four bottom-bar glyphs, drawn in a fixed 24 dp box whatever the screen size. */
+@Composable
+fun NavGlyph(index: Int, color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(24.dp)) {
+        // 36 design px is the centre of a 24 dp box at density 3.
+        when (index) {
+            0 -> iconHome(36f, 36f, color)
+            1 -> iconChart(36f, 36f, color)
+            2 -> iconDoc(36f, 36f, color)
+            else -> iconPerson(36f, 36f, color)
+        }
+    }
 }

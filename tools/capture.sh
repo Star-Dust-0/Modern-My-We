@@ -10,6 +10,8 @@ adb shell settings put system font_scale 1.0
 adb shell settings put system time_12_24 24
 adb shell cmd overlay enable com.android.internal.systemui.navbar.gestural || true
 adb install -r apk/*.apk
+# The emulator's launcher can stall while the app starts; keep its dialog off the screenshots
+adb shell settings put global hide_error_dialogs 1
 # Fixed clock and icons, like the render
 adb shell settings put global sysui_demo_allowed 1
 adb shell am broadcast -a com.android.systemui.demo -e command enter

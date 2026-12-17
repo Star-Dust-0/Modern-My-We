@@ -12,6 +12,7 @@ adb shell cmd overlay enable com.android.internal.systemui.navbar.gestural || tr
 adb install -r apk/*.apk
 # The emulator's launcher can stall while the app starts; keep its dialog off the screenshots
 adb shell settings put global hide_error_dialogs 1
+adb shell settings put secure anr_show_background 0
 # Fixed clock and icons, like the render
 adb shell settings put global sysui_demo_allowed 1
 adb shell am broadcast -a com.android.systemui.demo -e command enter
@@ -55,7 +56,9 @@ adb emu network speed gsm || true
 adb emu network delay gprs || true
 adb shell am force-stop com.stardust.modernmywe
 adb shell am start -n com.stardust.modernmywe/.MainActivity
-sleep 25
+sleep 3
+adb shell am force-stop com.google.android.apps.nexuslauncher || true
+sleep 22
 # 1. a landline number: the page's own service-type list must land in the app
 adb shell input tap 540 661
 sleep 2

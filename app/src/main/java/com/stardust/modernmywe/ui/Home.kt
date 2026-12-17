@@ -1,63 +1,70 @@
 package com.stardust.modernmywe.ui
 
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.stardust.modernmywe.data.AddOn
+import com.stardust.modernmywe.R
 import com.stardust.modernmywe.data.LineData
-import com.stardust.modernmywe.data.UnitTab
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+// Numbers and dates follow the phone's language instead of a hardcoded English locale.
 fun fmtNum(v: Double): String =
-    if (v == Math.floor(v) && Math.abs(v) < 1e12) String.format(Locale.US, "%,d", v.toLong()) else String.format(Locale.US, "%,.1f", v)
+    if (v == Math.floor(v) && Math.abs(v) < 1e12) String.format(Locale.getDefault(), "%,d", v.toLong())
+    else String.format(Locale.getDefault(), "%,.1f", v)
 
-fun fmtMoney(v: Double): String = String.format(Locale.US, "%,.2f", v)
-fun fmtDay(ms: Long): String = SimpleDateFormat("d MMM", Locale.ENGLISH).format(Date(ms))
-fun fmtDayYear(ms: Long): String = SimpleDateFormat("d MMM yyyy", Locale.ENGLISH).format(Date(ms))
+fun fmtMoney(v: Double): String = String.format(Locale.getDefault(), "%,.2f", v)
 
+fun fmtDay(ms: Long): String = SimpleDateFormat("d MMM", Locale.getDefault()).format(Date(ms))
+
+fun fmtDayYear(ms: Long): String = SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date(ms))
+
+fun fmtTime(ms: Long): String = SimpleDateFormat("d MMM yyyy, HH:mm", Locale.getDefault()).format(Date(ms))
+
+/** The stack of cards, with the app name and the refresh action above them. */
 @Composable
-fun Clickable(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit) {
-    Box(modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)) { content() }
-}
-
-val Int.sp3 get() = androidx.compose.ui.unit.TextUnit(this.toFloat(), androidx.compose.ui.unit.TextUnitType.Sp)
-
-@Composable
-fun HomeScreen(d: LineData, refreshing: Boolean, onRefresh: () -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)) {
-        Box(Modifier.fillMaxWidth().height(230.px)) {
-            Txt("My We", 27f, C.Ink, capTop = 114, weight = FontWeight.Bold, left = 5)
-            Clickable(onRefresh, Modifier.align(Alignment.TopEnd).offset(y = 100.px).height(80.px).width(200.px)) {
-                Txt(if (refreshing) "Refreshing\u2026" else "Refresh", 13f, C.Blue, capTop = 28, weight = FontWeight.Medium, right = 0)
+fun HomeScreen(d: LineData, refreshing: Boolean, lastUpdated: Long?, onRefresh: () -> Unit) {
+    val c = appColors()
+    Column(
+        Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(top = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Body(stringResource(R.string.app_name), 27f, c.ink, FontWeight.Bold)
+                lastUpdated?.let {
+                    Spacer(Modifier.height(2.dp))
+                    Body(stringResource(R.string.last_updated, fmtTime(it)), 11f, c.ter)
+                }
+            }
+            Clickable(onClick = onRefresh, enabled = !refreshing) {
+                Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Body(
+                        stringResource(if (refreshing) R.string.refreshing else R.string.refresh),
+                        13f, c.blue, FontWeight.Medium,
+                    )
+                }
             }
         }
+        Spacer(Modifier.height(12.dp))
         LineCard(d)
         for (tab in d.units) {
             Spacer(Modifier.height(CardGap))
@@ -69,6 +76,7 @@ fun HomeScreen(d: LineData, refreshing: Boolean, onRefresh: () -> Unit) {
             Spacer(Modifier.height(CardGap))
             AddOnsCard(d.addOns)
         }
-        Spacer(Modifier.height(330.px))
+        // Room for the floating bar so the last card can always scroll clear of it.
+        Spacer(Modifier.height(104.dp))
     }
 }

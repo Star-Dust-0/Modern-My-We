@@ -3,6 +3,7 @@ package com.stardust.modernmywe.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -13,17 +14,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.PlatformTextStyle
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.stardust.modernmywe.R
 import com.stardust.modernmywe.data.AddOn
 import com.stardust.modernmywe.data.LineData
 import com.stardust.modernmywe.data.UnitTab
@@ -33,10 +31,11 @@ val CardGap = 12.dp
 
 @Composable
 fun InfoCard(title: String?, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val c = appColors()
     val shape = RoundedCornerShape(24.dp)
-    Column(modifier.fillMaxWidth().cardShadow(shape).background(C.White, shape).padding(20.dp)) {
+    Column(modifier.fillMaxWidth().cardShadow(shape).background(c.card, shape).padding(20.dp)) {
         if (title != null) {
-            Body(title, 13f, C.Sec, FontWeight.Medium)
+            Body(title, 13f, c.sec, FontWeight.Medium)
             Spacer(Modifier.height(10.dp))
         }
         content()
@@ -44,35 +43,26 @@ fun InfoCard(title: String?, modifier: Modifier = Modifier, content: @Composable
 }
 
 @Composable
-fun Body(text: String, size: Float, color: Color, weight: FontWeight = FontWeight.Normal, modifier: Modifier = Modifier) {
-    BasicText(
-        text,
-        modifier,
-        style = TextStyle(fontSize = size.sp, color = color, fontWeight = weight, platformStyle = PlatformTextStyle(includeFontPadding = false)),
-    )
-}
-
-@Composable
 fun LineCard(d: LineData) {
-    InfoCard("Line") {
+    val c = appColors()
+    InfoCard(stringResource(R.string.section_line)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Body(d.number ?: "\u2014", 24f, C.Ink, FontWeight.Bold)
+            Body(d.number ?: "\u2014", 24f, c.ink, FontWeight.Bold)
             Body(
                 "WE",
-                12f, C.Blue, FontWeight.SemiBold,
-                Modifier.clip(RoundedCornerShape(50)).background(C.BlueSoft).padding(horizontal = 12.dp, vertical = 5.dp),
+                12f, c.blue, FontWeight.SemiBold,
+                Modifier.clip(RoundedCornerShape(50)).background(c.blueSoft).padding(horizontal = 12.dp, vertical = 5.dp),
             )
         }
         d.plan?.let { plan ->
             Spacer(Modifier.height(10.dp))
-            Body(plan.name, 15f, C.Ink, FontWeight.Medium)
-            val renew = buildString {
-                plan.renewalMillis?.let { append("Renews ${fmtDayYear(it)}") }
-                plan.daysToRenewal?.let { if (isNotEmpty()) append("  \u00B7  "); append("in $it days") }
-            }
+            Body(plan.name, 15f, c.ink, FontWeight.Medium)
+            val renews = plan.renewalMillis?.let { stringResource(R.string.renews, fmtDayYear(it)) }.orEmpty()
+            val days = plan.daysToRenewal?.let { stringResource(R.string.in_days, it) }.orEmpty()
+            val renew = listOf(renews, days).filter { it.isNotEmpty() }.joinToString("  \u00B7  ")
             if (renew.isNotEmpty()) {
                 Spacer(Modifier.height(4.dp))
-                Body(renew, 12f, C.Sec)
+                Body(renew, 12f, c.sec)
             }
         }
     }
@@ -81,28 +71,29 @@ fun LineCard(d: LineData) {
 /** Remaining share of a tab, drawn from 12 o'clock clockwise. */
 @Composable
 fun UnitsCard(tab: UnitTab, detailed: Boolean = false) {
+    val c = appColors()
     val remainingFraction = if (tab.total <= 0.0) 0f else (tab.remain / tab.total).toFloat().coerceIn(0f, 1f)
     InfoCard(tab.name) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            androidx.compose.foundation.layout.Box(Modifier.size(120.dp), contentAlignment = Alignment.Center) {
-                Canvas(Modifier.size(120.dp)) { ring(180f, 180f, 360f, 42f, remainingFraction, C.Blue, C.Track) }
+            Box(Modifier.size(104.dp), contentAlignment = Alignment.Center) {
+                Canvas(Modifier.size(104.dp)) { ring(156f, 156f, 312f, 36f, remainingFraction, c.blue, c.track) }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Body("${(remainingFraction * 100).toInt()}%", 20f, C.Ink, FontWeight.Bold)
-                    Body("left", 11f, C.Ter)
+                    Body(stringResource(R.string.percent_left, (remainingFraction * 100).toInt()), 19f, c.ink, FontWeight.Bold)
+                    Body(stringResource(R.string.left_label), 11f, c.ter)
                 }
             }
-            Spacer(Modifier.width(20.dp))
-            Column {
-                Body("${fmtNum(tab.remain)} left", 26f, C.Ink, FontWeight.Bold)
+            Spacer(Modifier.width(18.dp))
+            Column(Modifier.weight(1f)) {
+                Body("${fmtNum(tab.remain)} ${stringResource(R.string.left_label)}", 24f, c.ink, FontWeight.Bold)
                 Spacer(Modifier.height(2.dp))
-                Body("of ${fmtNum(tab.total)}", 13f, C.Sec)
+                Body(stringResource(R.string.of_label, fmtNum(tab.total)), 13f, c.sec)
                 if (detailed) {
                     Spacer(Modifier.height(2.dp))
-                    Body("${fmtNum(tab.used)} used", 13f, C.Sec)
+                    Body(stringResource(R.string.used_label, fmtNum(tab.used)), 13f, c.sec)
                 }
                 tab.expireMillis?.let {
                     Spacer(Modifier.height(6.dp))
-                    Body("Expires ${fmtDay(it)}", 12f, C.Ter)
+                    Body(stringResource(R.string.expires, fmtDay(it)), 12f, c.ter)
                 }
             }
         }
@@ -111,46 +102,53 @@ fun UnitsCard(tab: UnitTab, detailed: Boolean = false) {
 
 @Composable
 fun BalanceCard(d: LineData) {
-    InfoCard("Balance") {
-        Body(d.balanceEgp?.let { "EGP ${fmtMoney(it)}" } ?: "\u2014", 26f, C.Ink, FontWeight.Bold)
+    val c = appColors()
+    InfoCard(stringResource(R.string.balance)) {
+        Body(d.balanceEgp?.let { "EGP ${fmtMoney(it)}" } ?: "\u2014", 26f, c.ink, FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
         val last = d.recharges.firstOrNull()
         Body(
-            last?.let { "Last recharge ${fmtDayYear(it.atMillis)}  \u00B7  EGP ${fmtMoney(it.amountEgp)}" } ?: "No recent recharge found",
-            12f, C.Ter,
+            last?.let { stringResource(R.string.last_recharge, fmtDayYear(it.atMillis), fmtMoney(it.amountEgp)) }
+                ?: stringResource(R.string.no_recent_recharge),
+            12f, c.ter,
         )
     }
 }
 
 @Composable
 fun AddOnsCard(addOns: List<AddOn>) {
-    InfoCard("Add-ons") {
+    val c = appColors()
+    InfoCard(stringResource(R.string.add_ons)) {
         addOns.forEachIndexed { i, a ->
             if (i > 0) Spacer(Modifier.height(14.dp))
-            Body(a.name, 15f, C.Ink, FontWeight.SemiBold)
-            val sub = buildString {
-                a.expiryMillis?.let { append("Expires ${fmtDay(it)}") }
-                a.priceEgp?.let { if (isNotEmpty()) append("  \u00B7  "); append("EGP ${fmtMoney(it)}") }
-            }
+            Body(a.name, 15f, c.ink, FontWeight.SemiBold)
+            val expires = a.expiryMillis?.let { stringResource(R.string.expires, fmtDay(it)) }.orEmpty()
+            val price = a.priceEgp?.let { "EGP ${fmtMoney(it)}" }.orEmpty()
+            val sub = listOf(expires, price).filter { it.isNotEmpty() }.joinToString("  \u00B7  ")
             if (sub.isNotEmpty()) {
                 Spacer(Modifier.height(2.dp))
-                Body(sub, 12f, C.Sec)
+                Body(sub, 12f, c.sec)
             }
         }
     }
 }
 
 @Composable
-fun RechargesCard(d: LineData) {
-    InfoCard("Recharge history") {
-        d.recharges.take(10).forEachIndexed { i, r ->
+fun RechargesCard(d: LineData, limit: Int = 10) {
+    val c = appColors()
+    InfoCard(stringResource(R.string.recharge_history)) {
+        if (d.recharges.isEmpty()) {
+            Body(stringResource(R.string.no_recharges), 13f, c.sec)
+        }
+        d.recharges.take(limit).forEachIndexed { i, r ->
             if (i > 0) Spacer(Modifier.height(14.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
-                Column {
-                    Body(fmtDayYear(r.atMillis), 14f, C.Ink, FontWeight.SemiBold)
-                    r.balanceAfterEgp?.let { Body("Balance after EGP ${fmtMoney(it)}", 11f, C.Ter) }
+                Column(Modifier.weight(1f)) {
+                    Body(fmtDayYear(r.atMillis), 14f, c.ink, FontWeight.SemiBold)
+                    r.balanceAfterEgp?.let { Body(stringResource(R.string.balance_after, fmtMoney(it)), 11f, c.ter) }
                 }
-                Body("+ EGP ${fmtMoney(r.amountEgp)}", 14f, C.Green, FontWeight.SemiBold)
+                Spacer(Modifier.width(8.dp))
+                Body(stringResource(R.string.amount_added, fmtMoney(r.amountEgp)), 14f, c.green, FontWeight.SemiBold)
             }
         }
     }

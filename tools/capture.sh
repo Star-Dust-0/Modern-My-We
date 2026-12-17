@@ -31,6 +31,9 @@ shot() {
 
 # Light theme
 shot home --ez demo true --es screen home
+# If the app ever fails to come up, the crash trace is what says why
+adb shell logcat -d -b crash > shots/crash.txt || true
+adb shell dumpsys activity activities | grep -E 'mResumedActivity' | head -3 > shots/resumed.txt || true
 shot usage --ez demo true --es screen usage
 shot recharges --ez demo true --es screen recharges
 shot account --ez demo true --es screen account

@@ -53,17 +53,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val bridge = PortalBridge()
     private val controller = PortalController(bridge)
 
-    init {
-        viewModelScope.launch {
-            controller.stage.collect { st -> _state.update { it.copy(stage = st) } }
-        }
-    }
-
     /** The background read of the page's service-type list for the number being typed. */
     private var typeWatch: Job? = null
 
     private val _state = MutableStateFlow(AppUiState())
     val state: StateFlow<AppUiState> = _state.asStateFlow()
+
+    init {
+        // Collected after the state exists: viewModelScope dispatches immediately on the main
+        // thread, so an init block above the state would touch it before it is there.
+        viewModelScope.launch {
+            controller.stage.collect { st -> _state.update { it.copy(stage = st) } }
+        }
+    }
 
     private var started = false
     private var host: FragmentActivity? = null

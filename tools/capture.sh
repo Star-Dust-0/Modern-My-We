@@ -41,6 +41,14 @@ shot home_dark --ez demo true --es screen home
 shot usage_dark --ez demo true --es screen usage
 shot account_dark --ez demo true --es screen account
 shot login_dark --ez demo true --es screen login
+# The sign-in screen as the user sees it: Arabic, right to left, sheet open
+adb shell cmd locale set-app-locales com.stardust.modernmywe --locales ar-EG --user 0 || true
+sleep 2
+shot login_ar --ez demo true --es screen login
+adb shell input tap 540 975
+sleep 3
+adb exec-out screencap -p > shots/login_ar_sheet.png
+adb shell cmd locale set-app-locales com.stardust.modernmywe --locales "" --user 0 || true
 adb shell cmd uimode night no
 
 adb shell wm size > shots/wm.txt

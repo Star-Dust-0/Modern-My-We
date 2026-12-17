@@ -14,6 +14,7 @@
     <string name="code_hint">اكتب الحروف اللي في الصورة</string>
     <string name="new_code">كود جديد</string>
     <string name="sign_in">تسجيل الدخول</string>
+    <string name="forgot_password">نسيت كلمة السر؟</string>
     <string name="signing_in">بيسجّل الدخول…</string>
     <string name="unlock">افتح</string>
     <string name="unlocking">بيفتح…</string>
@@ -23,7 +24,7 @@
     <string name="sign_in_with_password">سجّل بكلمة السر بدل البصمة</string>
     <string name="clear_saved_data">امسح البيانات المحفوظة</string>
     <string name="open_site">افتح my.te.eg</string>
-    <string name="privacy_note">كلمة السر متخزنة مشفّرة على الموبايل، وبتتفتح بالبصمة بس، ومش بتتسجّل ولا بتتصدّر.</string>
+    <string name="privacy_note">كلمة السر بتتخزن مشفّرة على الموبايل، بتتفتح ببصمتك، ومش بتتسجل ولا بتتصدّر.</string>
     <string name="image_not_loaded">الصورة مجابتش</string>
     <string name="verification_image">صورة التحقق</string>
     <string name="show_password">إظهار كلمة السر</string>

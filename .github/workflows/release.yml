@@ -55,10 +55,11 @@ jobs:
       - name: Verify the APK
         run: |
           set -euo pipefail
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n 1)
           APK=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
           echo "APK=$APK"
-          "$ANDROID_HOME"/build-tools/*/aapt2 dump badging "$APK" | head -3
-          "$ANDROID_HOME"/build-tools/*/apksigner verify --print-certs "$APK"
+          "${BT}aapt2" dump badging "$APK" | head -3
+          "${BT}apksigner" verify --print-certs "$APK"
           OUT="Modern-My-We-${GITHUB_REF_NAME}.apk"
           cp "$APK" "$OUT"
           echo "OUT_APK=$OUT" >> "$GITHUB_ENV"

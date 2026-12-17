@@ -186,7 +186,18 @@ class PortalController(private val bridge: PortalBridge) {
             stage(WorkStage.ReadingTypes)
             val typed = try { JSONObject(eval(LoginJs.setNumber(number))) } catch (e: Exception) { null }
             if (typed == null) return@withTimeoutOrNull PortalResult.Failed(PortalError.Slow)
-            if (!typed.optBoolean("form")) return@withTimeoutOrNull PortalResult.Failed(PortalError.PortalChanged)
+            if (!typed.optBoolean("form")) {
+                // A page that is gone is not a changed portal: only a form this app cannot fill is.
+                val shape = try { JSONObject(eval(LoginJs.FORM)) } catch (e: Exception) { null }
+                val otherForm = shape?.let { it.optBoolean("password") || it.optBoolean("button") } == true
+                return@withTimeoutOrNull PortalResult.Failed(
+                    when {
+                        bridge.failed.value -> PortalError.Offline
+                        otherForm -> PortalError.PortalChanged
+                        else -> PortalError.Slow
+                    },
+                )
+            }
 
             // 3. The service type, when the page offers one. Its own list is read, never guessed;
             //    without a choice the user is asked, and the same call comes back with it.
@@ -204,7 +215,19 @@ class PortalController(private val bridge: PortalBridge) {
             stage(WorkStage.SigningIn)
             eval(LoginJs.setPassword(password))
             when (press(FORM_WAIT_MS)) {
-                Press.NoButton -> return@withTimeoutOrNull PortalResult.Failed(PortalError.PortalChanged)
+                Press.NoButton -> {
+                    // Same rule: no button at all on a page that still has the form is a changed
+                    // portal; no button because the page died is a slow or dropped connection.
+                    val shape = try { JSONObject(eval(LoginJs.FORM)) } catch (e: Exception) { null }
+                    val otherForm = shape?.let { it.optBoolean("form") || it.optBoolean("password") } == true
+                    return@withTimeoutOrNull PortalResult.Failed(
+                        when {
+                            bridge.failed.value -> PortalError.Offline
+                            otherForm -> PortalError.PortalChanged
+                            else -> PortalError.Slow
+                        },
+                    )
+                }
                 Press.NotEnabled -> return@withTimeoutOrNull PortalResult.Failed(PortalError.Slow)
                 Press.Pressed -> Unit
             }
@@ -410,7 +433,7 @@ class PortalController(private val bridge: PortalBridge) {
         private const val SERVICE_FIND_MS = 8_000L
 
         /** How long the app keeps listening for that selector on a slow phone connection. */
-        private const val SERVICE_WATCH_MS = 90_000L
+        private const val SERVICE_WATCH_MS = 300_000L
         private const val SERVICE_WATCH_STEP_MS = 3_000L
 
         /** How long the page may take to put its own form up on a slow phone connection. */

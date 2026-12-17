@@ -54,30 +54,32 @@ shot login_ar --ez demo true --es screen login
 adb shell input tap 540 975
 sleep 3
 adb exec-out screencap -p > shots/login_ar_sheet.png
-# Live checks against the real portal over a throttled link, on the app's own screens
-adb emu network speed gsm || true
-adb emu network delay gprs || true
-adb shell am force-stop com.stardust.modernmywe
+# Live checks against the real portal over a slow mobile link, on the app's own screens
+adb emu network speed hsdpa || true
+adb emu network delay umts || true
+# A cold page: no WebView cache, so the portal really has to load over the slow link
+adb shell pm clear com.stardust.modernmywe || true
 adb shell am start -n com.stardust.modernmywe/.MainActivity
-sleep 25
-# 1. a landline number: the page's own service-type list must land in the app
+sleep 4
 adb shell input tap 540 661
 sleep 2
 adb shell input text "034594574"
 adb shell input keyevent 4
-sleep 45
+sleep 14
+adb exec-out screencap -p > shots/live_1a_reading.png
+sleep 30
+adb exec-out screencap -p > shots/live_1b_types.png
+sleep 30
 adb exec-out screencap -p > shots/live_1_types.png
-# 2. Sign in with the password empty: the app's own error, still on the app's screen
+# Sign in with the password empty: the app's own error, still on the app's screen
 adb shell input tap 540 1867
 sleep 8
 adb exec-out screencap -p > shots/live_2_nopass.png
-# 3. a wrong password: the portal's own message, still on the app's screen
+# A wrong password: the portal's own message, still on the app's screen
 adb shell input tap 540 1382
 sleep 2
 adb shell input text "Wrong1234"
 sleep 2
-# The keyboard's own Done key is the field's submit action, so the press does not depend on where
-# the Sign in button sits once an error line has pushed it down
 adb shell input tap 981 2083
 sleep 8
 adb exec-out screencap -p > shots/live_3a.png

@@ -190,7 +190,7 @@ fun LoginScreen(
             }
         }
         Spacer(Modifier.height(20.dp))
-        Body(stringResource(R.string.privacy_note), 11f, c.ter, Modifier.padding(horizontal = 4.dp))
+        Body(stringResource(R.string.privacy_note), 11f, c.ter, modifier = Modifier.padding(horizontal = 4.dp))
         Spacer(Modifier.height(40.dp))
     }
 }

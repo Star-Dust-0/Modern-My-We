@@ -35,8 +35,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.fragment.app.FragmentActivity
-import com.stardust.modernmywe.data.DemoData
 import com.stardust.modernmywe.data.LineData
+import com.stardust.modernmywe.demo.Demos
 import com.stardust.modernmywe.portal.Captured
 import com.stardust.modernmywe.portal.Js
 import com.stardust.modernmywe.portal.LoginJs
@@ -110,7 +110,7 @@ fun App(launch: Launch) {
         mutableStateOf<String?>(if (launch.screen == "login_error") "The verification code is not correct. Enter the new one." else null)
     }
     var busy by remember { mutableStateOf(false) }
-    var captcha by remember { mutableStateOf<ByteArray?>(if (demoLogin) demoCaptchaImage() else null) }
+    var captcha by remember { mutableStateOf<ByteArray?>(if (demoLogin) Demos.captcha() else null) }
     var attempt by remember { mutableStateOf(0) }
     var codeAttempt by remember { mutableStateOf(0) }
     var needSave by remember { mutableStateOf(false) }
@@ -122,7 +122,7 @@ fun App(launch: Launch) {
     var cycle by remember { mutableStateOf(0) }
     val scope = rememberCoroutineScope()
 
-    val data = if (launch.demo) DemoData.line else (parsed ?: lastData)
+    val data = if (launch.demo) Demos.line() else (parsed ?: lastData)
 
     // ---- helpers -------------------------------------------------------------------------
 
@@ -348,6 +348,10 @@ fun App(launch: Launch) {
             needSave = false
             saveCreds(creds)
         }
+        // The password is only needed while the sign-in is in flight or for an immediate retry
+        // on this screen, so it does not stay in UI state once the line is open.
+        password = ""
+        code = ""
     }
 
     LaunchedEffect(codeAttempt) {
@@ -377,6 +381,8 @@ fun App(launch: Launch) {
                 needSave = false
                 saveCreds(Creds(number, password))
             }
+            password = ""
+            code = ""
         } else {
             error = fail ?: "That code was not accepted."
             code = ""
@@ -408,6 +414,10 @@ fun App(launch: Launch) {
                         it.loadUrl(PortalHooks.HOME)
                         web = it
                     }
+                },
+                onRelease = { view ->
+                    PortalHooks.dispose(view)
+                    if (web === view) web = null
                 },
             )
         }

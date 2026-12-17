@@ -1,6 +1,5 @@
 package com.stardust.modernmywe.ui
 
-import android.widget.Toast
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.offset
@@ -9,11 +8,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -110,11 +107,3 @@ fun BoxScope.Txt(
         maxLines = 1,
     )
 }
-
-@Composable
-fun comingSoon(): (String) -> Unit {
-    val ctx = LocalContext.current
-    return { what -> Toast.makeText(ctx, "$what isn't available in this version yet", Toast.LENGTH_SHORT).show() }
-}
-
-fun Offset.scaled(f: Float) = Offset(x * f, y * f)

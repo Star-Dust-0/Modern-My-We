@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Runs inside the emulator job. Captures real screenshots at 1080x2400, density 480 (3.0).
+# Runs inside the emulator job. Captures real screenshots at 1080x2400, density 480 (3.0),
+# once in the light theme and once in the dark theme.
 set -x
 mkdir -p shots
 adb wait-for-device
@@ -16,7 +17,7 @@ adb shell am broadcast -a com.android.systemui.demo -e command clock -e hhmm 211
 adb shell am broadcast -a com.android.systemui.demo -e command battery -e level 100 -e plugged false
 adb shell am broadcast -a com.android.systemui.demo -e command network -e wifi show -e level 4 -e mobile show -e datatype none -e level 4
 adb shell am broadcast -a com.android.systemui.demo -e command notifications -e visible false
-adb shell am start -n com.stardust.modernmywe/.MainActivity --ez demo true; sleep 8
+
 shot() {
   name=$1; shift
   adb shell am force-stop com.stardust.modernmywe
@@ -24,10 +25,23 @@ shot() {
   sleep 7
   adb exec-out screencap -p > "shots/$name.png"
 }
+
+# Light theme
 shot home --ez demo true --es screen home
 shot usage --ez demo true --es screen usage
+shot recharges --ez demo true --es screen recharges
+shot account --ez demo true --es screen account
 shot login --ez demo true --es screen login
 shot login_error --ez demo true --es screen login_error
+
+# Dark theme: the app follows the system setting
+adb shell cmd uimode night yes
+sleep 3
+shot home_dark --ez demo true --es screen home
+shot usage_dark --ez demo true --es screen usage
+shot account_dark --ez demo true --es screen account
+shot login_dark --ez demo true --es screen login
+adb shell cmd uimode night no
 
 adb shell wm size > shots/wm.txt
 adb shell wm density >> shots/wm.txt

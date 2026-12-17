@@ -2,6 +2,5 @@
 <resources>
     <color name="bg">#F4F5F8</color>
     <color name="blue">#3E7BFA</color>
-    <color name="ic_launcher_background">#3E7BFA</color>
     <color name="bg_night">#0E0F12</color>
 </resources>

@@ -1,10 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Adaptive icon foreground: the app's phone glyph, kept inside the 72 dp safe zone. -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp"
-    android:viewportWidth="108" android:viewportHeight="108">
-    <path android:strokeColor="#FFFFFF" android:strokeWidth="5" android:fillColor="#00000000" android:strokeLineJoin="round"
-        android:pathData="M42,30 H66 A4,4 0 0 1 70,34 V74 A4,4 0 0 1 66,78 H42 A4,4 0 0 1 38,74 V34 A4,4 0 0 1 42,30 Z" />
-    <path android:strokeColor="#FFFFFF" android:strokeWidth="5" android:fillColor="#00000000" android:strokeLineJoin="round"
-        android:pathData="M48,52 H60 V64 H48 Z" />
-</vector>
+<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
+    android:src="@drawable/my_we_launcher_foreground_layer"
+    android:gravity="fill" android:antialias="true" android:filter="true" />

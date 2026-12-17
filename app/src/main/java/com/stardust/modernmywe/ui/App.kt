@@ -69,9 +69,10 @@ private fun AppContent(launch: Launch, dark: Boolean) {
 
     LaunchedEffect(Unit) { vm.start(launch) }
 
+    val noteMessage = s.note?.let { noteText(it) }
     LaunchedEffect(s.note) {
-        val note = s.note ?: return@LaunchedEffect
-        Toast.makeText(ctx, note, Toast.LENGTH_LONG).show()
+        val message = noteMessage ?: return@LaunchedEffect
+        Toast.makeText(ctx, message, Toast.LENGTH_LONG).show()
         vm.clearNote()
     }
 
@@ -120,9 +121,23 @@ private fun AppContent(launch: Launch, dark: Boolean) {
                             label = "tabs",
                         ) { page ->
                             when (page) {
-                                0 -> HomeScreen(data, s.isRefreshing, s.lastUpdatedMillis) { vm.refresh() }
+                                0 -> HomeScreen(
+                                    d = data,
+                                    refreshing = s.isRefreshing,
+                                    lastUpdated = s.lastUpdatedMillis,
+                                    notice = errorText(s.error)
+                                        ?: if (s.fromCache) stringResource(R.string.offline_cached) else null,
+                                    onRefresh = { vm.refresh() },
+                                )
                                 1 -> UsageScreen(data) { vm.selectTab(0) }
-                                else -> Placeholder(if (page == 2) stringResource(R.string.tab_recharges) else stringResource(R.string.tab_account))
+                                2 -> RechargesScreen(data)
+                                else -> AccountScreen(
+                                    d = data,
+                                    hasSavedCreds = s.hasSavedCreds,
+                                    onOpenSite = { vm.openSite() },
+                                    onSignOut = { vm.signOut() },
+                                    onSelectLine = { vm.selectLine(it) },
+                                )
                             }
                         }
                         BottomPill(
@@ -158,13 +173,5 @@ private fun AppContent(launch: Launch, dark: Boolean) {
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun Placeholder(title: String) {
-    val c = appColors()
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Body("$title is coming after v0.1", 14f, c.sec)
     }
 }

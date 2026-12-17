@@ -79,6 +79,7 @@ dependencies {
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material:material-ripple")
+    implementation("androidx.compose.material:material")
     implementation("androidx.compose.animation:animation")
     implementation("androidx.webkit:webkit:1.11.0")
     implementation("androidx.fragment:fragment-ktx:1.8.2")

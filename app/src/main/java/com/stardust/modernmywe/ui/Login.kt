@@ -67,7 +67,7 @@ fun LoginScreen(
     password: String,
     code: String,
     captcha: ByteArray?,
-    error: String?,
+    error: AppError?,
     busy: Boolean,
     canClear: Boolean,
     onNumber: (String) -> Unit,
@@ -79,6 +79,7 @@ fun LoginScreen(
     onOpenSite: () -> Unit,
 ) {
     val c = appColors()
+    val errorMessage = errorText(error)
     val passwordFocus = remember { FocusRequester() }
     val codeFocus = remember { FocusRequester() }
     var passwordVisible by remember { mutableStateOf(false) }
@@ -163,9 +164,9 @@ fun LoginScreen(
                 )
             }
         }
-        if (error != null) {
+        if (errorMessage != null) {
             Spacer(Modifier.height(14.dp))
-            Body(error, 13f, c.red, FontWeight.Medium, Modifier.padding(horizontal = 4.dp))
+            Body(errorMessage, 13f, c.red, FontWeight.Medium, Modifier.padding(horizontal = 4.dp))
         }
         Spacer(Modifier.height(22.dp))
         PrimaryButton(
@@ -195,8 +196,9 @@ fun LoginScreen(
 }
 
 @Composable
-fun UnlockScreen(busy: Boolean, error: String?, onUnlock: () -> Unit, onUsePassword: () -> Unit) {
+fun UnlockScreen(busy: Boolean, error: AppError?, onUnlock: () -> Unit, onUsePassword: () -> Unit) {
     val c = appColors()
+    val errorMessage = errorText(error)
     Column(
         Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
     ) {
@@ -222,9 +224,9 @@ fun UnlockScreen(busy: Boolean, error: String?, onUnlock: () -> Unit, onUsePassw
                 }
             }
         }
-        if (error != null) {
+        if (errorMessage != null) {
             Spacer(Modifier.height(14.dp))
-            Body(error, 13f, c.red, FontWeight.Medium, Modifier.padding(horizontal = 4.dp))
+            Body(errorMessage, 13f, c.red, FontWeight.Medium, Modifier.padding(horizontal = 4.dp))
         }
         Spacer(Modifier.height(22.dp))
         PrimaryButton(

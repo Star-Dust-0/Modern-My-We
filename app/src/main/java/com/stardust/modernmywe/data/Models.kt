@@ -18,6 +18,9 @@ data class AddOn(val name: String, val expiryMillis: Long?, val priceEgp: Double
 
 data class Plan(val name: String, val renewalMillis: Long?, val daysToRenewal: Int?)
 
+/** One line the portal reports on this account. */
+data class LineRef(val number: String)
+
 data class LineData(
     val number: String?,
     val plan: Plan?,
@@ -26,4 +29,5 @@ data class LineData(
     val recharges: List<Recharge>,
     val addOns: List<AddOn> = emptyList(),
     val lineCount: Int = 1,
+    val lines: List<LineRef> = emptyList(),
 )

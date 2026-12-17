@@ -71,4 +71,27 @@
     <string name="renews_label">Renews %1$s</string>
     <string name="days_to_renewal">in %1$d days</string>
     <string name="no_plan">No plan reported by the portal</string>
+    <string name="invalid_number">Enter the 11-digit service number, like 01012345678.</string>
+    <string name="switch_line_note">Switch the line on my.te.eg, then come back.</string>
+    <string name="portal_changed">The portal sign-in page changed, so the app opened my.te.eg itself.</string>
+    <string name="total_recharged">Total EGP %1$s in %2$d recharges</string>
+    <string name="active_line">Active line</string>
+    <string name="signed_out">Signed out. Saved data cleared.</string>
+    <string name="switch_line">Switch line</string>
+    <string name="settings">App</string>
+    <string name="err_no_page">The portal page could not start.</string>
+    <string name="err_offline">Can\'t reach my.te.eg. Check your connection and try again.</string>
+    <string name="err_no_answer">The portal did not answer. Check your connection and try again.</string>
+    <string name="err_slow">my.te.eg is taking too long to answer. Try again in a minute.</string>
+    <string name="err_code">That code was not accepted.</string>
+    <string name="err_missing">Enter your service number and password.</string>
+    <string name="err_rejected">Sign in failed. Check your service number and password.</string>
+    <string name="err_portal_changed">The portal sign-in page changed, so the app opened my.te.eg itself.</string>
+    <string name="err_fingerprints">Your fingerprints changed, so the saved sign-in was cleared. Sign in again.</string>
+    <string name="err_unreadable">The saved sign-in could not be read. Sign in again.</string>
+    <string name="err_unlock_cancelled">Unlock was cancelled.</string>
+    <string name="err_no_biometric">Fingerprint unlock is off on this phone. Sign in again.</string>
+    <string name="note_save_unavailable">Fingerprint unlock is off on this phone, so the sign-in was not saved.</string>
+    <string name="note_save_failed">The sign-in could not be saved.</string>
+    <string name="note_not_saved">Not saved. You can sign in again next time.</string>
 </resources>

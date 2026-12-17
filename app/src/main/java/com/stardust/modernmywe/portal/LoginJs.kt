@@ -11,10 +11,20 @@ object LoginJs {
 
     private fun q(s: String): String = org.json.JSONObject.quote(s)
 
-    /** Types the line number and password into the page and presses its Login button. */
+    /**
+     * Types the line number and password into the page and presses its Login button.
+     *
+     * The selectors fall back from the ids the portal is known to use to the placeholder and the
+     * button's own words in English or Arabic, so a re-labelled form still gets filled. The result
+     * says whether a form was found at all; when it was not, the app offers the site itself.
+     */
     fun fill(number: String, password: String): String = """
 (function () {
   var n = ${q(number)}, p = ${q(password)};
+  function vis(e) { return !!(e && e.offsetParent); }
+  function words(e) {
+    return ((e.innerText || '') + ' ' + (e.value || '') + ' ' + (e.getAttribute('aria-label') || '') + ' ' + (e.placeholder || '')).toLowerCase();
+  }
   function setv(el, v) {
     if (!el) return false;
     var proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
@@ -25,15 +35,38 @@ object LoginJs {
     el.dispatchEvent(new Event('blur', { bubbles: true }));
     return el.value === v;
   }
-  var u = document.getElementById('login_loginid_input_01') || document.querySelector('input[placeholder="Service number"]');
-  var w = document.getElementById('login_password_input_01') || document.querySelector('input[type=password]');
+  var ins = document.querySelectorAll('input');
+  var u = document.getElementById('login_loginid_input_01');
+  var w = document.getElementById('login_password_input_01');
+  if (!u) {
+    for (var i = 0; i < ins.length; i++) {
+      var s = words(ins[i]);
+      if (vis(ins[i]) && ins[i].type !== 'password' && (s.indexOf('service') !== -1 || s.indexOf('number') !== -1 || s.indexOf('\u0631\u0642\u0645') !== -1)) { u = ins[i]; break; }
+    }
+  }
+  if (!u) {
+    for (var i = 0; i < ins.length; i++) {
+      if (vis(ins[i]) && ins[i].type !== 'password' && ins[i].type !== 'hidden') { u = ins[i]; break; }
+    }
+  }
+  if (!w) {
+    for (var i = 0; i < ins.length; i++) { if (vis(ins[i]) && ins[i].type === 'password') { w = ins[i]; break; } }
+  }
   var okU = setv(u, n), okP = setv(w, p);
-  var btn = null, all = document.querySelectorAll('button');
-  for (var i = 0; i < all.length; i++) {
-    if ((all[i].innerText || '').trim().toLowerCase() === 'login') { btn = all[i]; break; }
+  var labels = ['login', 'sign in', 'signin', 'log in', '\u062f\u062e\u0648\u0644', '\u062a\u0633\u062c\u064a\u0644'];
+  var btn = null, all = document.querySelectorAll('button, [role=button], input[type=submit]');
+  for (var i = 0; i < all.length && !btn; i++) {
+    if (!vis(all[i])) continue;
+    var t = words(all[i]);
+    for (var k = 0; k < labels.length; k++) { if (t.indexOf(labels[k]) !== -1) { btn = all[i]; break; } }
+  }
+  if (!btn) {
+    for (var i = 0; i < all.length; i++) {
+      if (vis(all[i]) && String(all[i].className).indexOf('ant-btn-primary') !== -1) { btn = all[i]; break; }
+    }
   }
   if (btn) btn.click();
-  return JSON.stringify({ u: okU, p: okP, btn: !!btn });
+  return JSON.stringify({ u: okU, p: okP, btn: !!btn, form: !!(u || w) });
 })()
 """.trimIndent()
 
@@ -44,9 +77,11 @@ object LoginJs {
     val PROBE = """
 (function () {
   function vis(e) { return !!(e && e.offsetParent); }
-  var out = { url: location.href, inputs: false, modal: false, img: '', imgUrl: '', code: false, ok: false, err: '' };
+  var out = { url: location.href, inputs: false, form: false, modal: false, img: '', imgUrl: '', code: false, ok: false, err: '' };
   var u = document.getElementById('login_loginid_input_01');
   out.inputs = vis(u);
+  var allIns = document.querySelectorAll('input');
+  for (var i = 0; i < allIns.length; i++) { if (vis(allIns[i])) { out.form = true; break; } }
   var modal = document.querySelector('.ant-modal-content') || document.querySelector('.ant-modal');
   out.modal = vis(modal);
   var scope = modal && vis(modal) ? modal : document.body;

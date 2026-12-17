@@ -2,6 +2,7 @@ package com.stardust.modernmywe.portal
 
 import com.stardust.modernmywe.data.AddOn
 import com.stardust.modernmywe.data.LineData
+import com.stardust.modernmywe.data.LineRef
 import com.stardust.modernmywe.data.Plan
 import com.stardust.modernmywe.data.Recharge
 import com.stardust.modernmywe.data.UnitTab
@@ -87,10 +88,22 @@ object PortalParser {
                 }
             }
         }
-        var number: String? = null
-        val lines = latest(items, "getAssociatedLines")?.let { obj(it.body) }?.optJSONObject("body")?.arrayOrNull("AssociatedNumbers")
-        val serv = lines?.optJSONObject(0)?.str("servNumber")
-        if (serv != null) number = if (serv.length == 10 && serv.startsWith("1")) "0$serv" else serv
-        return LineData(number, plan, balanceEgp, tabs, recharges, addOns, lines?.length() ?: 1)
+        // Every line the portal lists, not only the first one, so the account screen can show them all.
+        val lineArray = latest(items, "getAssociatedLines")?.let { obj(it.body) }?.optJSONObject("body")?.arrayOrNull("AssociatedNumbers")
+        val lines = ArrayList<LineRef>()
+        if (lineArray != null) for (i in 0 until lineArray.length()) {
+            val serv = lineArray.optJSONObject(i)?.str("servNumber") ?: continue
+            lines += LineRef(if (serv.length == 10 && serv.startsWith("1")) "0$serv" else serv)
+        }
+        return LineData(
+            number = lines.firstOrNull()?.number,
+            plan = plan,
+            balanceEgp = balanceEgp,
+            units = tabs,
+            recharges = recharges,
+            addOns = addOns,
+            lineCount = lines.size.coerceAtLeast(1),
+            lines = lines,
+        )
     }
 }

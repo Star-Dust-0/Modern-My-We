@@ -1,0 +1,34 @@
+package com.stardust.modernmywe.ui
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import com.stardust.modernmywe.R
+
+/** Turns a failure into words the user can act on, in the phone's language. */
+@Composable
+fun errorText(e: AppError?): String? = when (e?.kind) {
+    null -> null
+    AppErrorKind.NoPage -> stringResource(R.string.err_no_page)
+    AppErrorKind.Offline -> stringResource(R.string.err_offline)
+    AppErrorKind.NoAnswer -> stringResource(R.string.err_no_answer)
+    AppErrorKind.Slow -> stringResource(R.string.err_slow)
+    AppErrorKind.CodeNotAccepted -> stringResource(R.string.err_code)
+    AppErrorKind.MissingCredentials -> stringResource(R.string.err_missing)
+    AppErrorKind.InvalidNumber -> stringResource(R.string.invalid_number)
+    AppErrorKind.PortalChanged -> stringResource(R.string.err_portal_changed)
+    AppErrorKind.Rejected -> e.detail?.takeIf { it.isNotBlank() } ?: stringResource(R.string.err_rejected)
+    AppErrorKind.FingerprintsChanged -> stringResource(R.string.err_fingerprints)
+    AppErrorKind.VaultUnreadable -> stringResource(R.string.err_unreadable)
+    AppErrorKind.UnlockCancelled -> stringResource(R.string.err_unlock_cancelled)
+    AppErrorKind.NoBiometric -> stringResource(R.string.err_no_biometric)
+}
+
+@Composable
+fun noteText(n: AppNote): String = when (n) {
+    AppNote.SaveUnavailable -> stringResource(R.string.note_save_unavailable)
+    AppNote.SaveFailed -> stringResource(R.string.note_save_failed)
+    AppNote.NotSaved -> stringResource(R.string.note_not_saved)
+    AppNote.SignedOut -> stringResource(R.string.signed_out)
+    AppNote.SwitchLine -> stringResource(R.string.switch_line_note)
+    AppNote.PortalChanged -> stringResource(R.string.err_portal_changed)
+}

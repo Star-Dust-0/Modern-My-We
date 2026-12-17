@@ -82,13 +82,12 @@ adb shell input tap 540 1382
 sleep 2
 adb shell input text "Wrong1234"
 sleep 2
-adb shell input tap 981 2083
-sleep 4
 adb shell input keyevent 4
-sleep 6
+sleep 3
+adb shell input tap 540 1911
+sleep 8
 adb exec-out screencap -p > shots/live_3a.png
 sleep 70
-adb shell input keyevent 4 || true
 adb exec-out screencap -p > shots/live_3_wrongpass.png
 adb shell logcat -d -s MMW:I | tail -40 > shots/live_log.txt || true
 adb shell logcat -d -b crash | tail -40 >> shots/live_log.txt || true

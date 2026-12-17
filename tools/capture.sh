@@ -56,9 +56,7 @@ adb emu network speed gsm || true
 adb emu network delay gprs || true
 adb shell am force-stop com.stardust.modernmywe
 adb shell am start -n com.stardust.modernmywe/.MainActivity
-sleep 3
-adb shell am force-stop com.google.android.apps.nexuslauncher || true
-sleep 22
+sleep 25
 # 1. a landline number: the page's own service-type list must land in the app
 adb shell input tap 540 661
 sleep 2

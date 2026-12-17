@@ -129,6 +129,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     },
                     lineData = Demos.line(),
                     captchaBytes = if (launch.screen == "login" || launch.screen == "login_error") Demos.captcha() else null,
+                    number = if (launch.screen.startsWith("login")) "01500000000" else it.number,
+                    serviceTypes = if (launch.screen.startsWith("login")) Demos.serviceTypes() else it.serviceTypes,
+                    serviceType = if (launch.screen.startsWith("login")) Demos.serviceTypes().firstOrNull() else it.serviceType,
                     error = if (launch.screen == "login_error") AppError(AppErrorKind.CodeNotAccepted) else null,
                 )
             }

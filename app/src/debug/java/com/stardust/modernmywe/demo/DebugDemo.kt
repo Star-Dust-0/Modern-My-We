@@ -8,4 +8,7 @@ import com.stardust.modernmywe.ui.demoCaptchaImage
 object DebugDemo : DemoSource {
     override fun line(): LineData = DemoData.line
     override fun captcha(): ByteArray = demoCaptchaImage()
+
+    /** The three choices the portal's Arabic page offers for a landline number. */
+    override fun serviceTypes(): List<String> = listOf("WE OneHome", "خط أرضي", "إنترنت")
 }

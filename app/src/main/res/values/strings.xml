@@ -16,6 +16,7 @@
     <string name="code_hint">Type the letters</string>
     <string name="new_code">New code</string>
     <string name="sign_in">Sign in</string>
+    <string name="forgot_password">Forgot password?</string>
     <string name="signing_in">Signing in…</string>
     <string name="unlock">Unlock</string>
     <string name="unlocking">Unlocking…</string>

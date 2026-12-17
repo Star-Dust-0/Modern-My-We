@@ -208,6 +208,22 @@ class PortalController(private val bridge: PortalBridge) {
      * line, where the page shows no selector at all.
      */
     private suspend fun readServiceTypes(): List<String> {
+        // The page builds its form from the number, so its selector can arrive a moment after the
+        // typing. One look straight after the number is what used to come back empty on a landline.
+        val present = waitFor(SERVICE_FIND_MS) {
+            try { JSONObject(eval(LoginJs.SERVICE_FIND)).optBoolean("found") } catch (e: Exception) { false }
+        }
+        if (!present) return emptyList()
+        var options = openAndReadServiceTypes()
+        if (options.isEmpty()) {
+            // A list that closed between the press and the read is opened once more.
+            options = openAndReadServiceTypes()
+        }
+        return options
+    }
+
+    /** Opens the page's selector and reads the choices in its own words and order. */
+    private suspend fun openAndReadServiceTypes(): List<String> {
         val opened = try { JSONObject(eval(LoginJs.SERVICE_OPEN)) } catch (e: Exception) { null }
         if (opened?.optBoolean("found") != true) return emptyList()
         var options: List<String> = emptyList()
@@ -308,6 +324,9 @@ class PortalController(private val bridge: PortalBridge) {
         private const val SUBMIT_MS = 40_000L
         private const val BUTTON_MS = 6_000L
         private const val SERVICE_MS = 3_000L
+
+        /** How long the page may take to render its service-type selector after the number. */
+        private const val SERVICE_FIND_MS = 8_000L
         private const val SETTLE_MS = 900L
         private const val CAPTCHA_MS = 6_000L
         private const val TICK_FLOOR_MS = 2_000L

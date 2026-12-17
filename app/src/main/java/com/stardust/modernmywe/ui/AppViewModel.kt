@@ -110,7 +110,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _state.update {
             it.copy(
                 demo = launch.demo,
-                tab = if (launch.screen == "usage") 1 else 0,
+                tab = when (launch.screen) {
+                    "usage" -> 1
+                    "recharges" -> 2
+                    "account" -> 3
+                    else -> 0
+                },
                 hasSavedCreds = !launch.demo && Vault.hasSaved(app),
             )
         }

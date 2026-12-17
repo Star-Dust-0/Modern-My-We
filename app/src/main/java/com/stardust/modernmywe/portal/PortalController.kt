@@ -167,7 +167,7 @@ class PortalController(private val bridge: PortalBridge) {
         if (hasData()) return PortalResult.Ready
         if (bridge.failed.value) return PortalResult.Failed(PortalError.Offline)
         image?.let { return PortalResult.NeedsCaptcha(it) }
-        failure?.let { return PortalResult.Failed(it) }
+        failure?.let { return PortalResult.Failed(PortalError.Rejected, it) }
         return PortalResult.Failed(if (settled) PortalError.CodeNotAccepted else PortalError.Slow)
     }
 

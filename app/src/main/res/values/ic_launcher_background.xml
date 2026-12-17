@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="my_we_launcher_background">#94D9FF</color>
+    <color name="my_we_launcher_background_start">#A9BFFC</color>
+    <color name="my_we_launcher_background_end">#61B1F1</color>
+</resources>

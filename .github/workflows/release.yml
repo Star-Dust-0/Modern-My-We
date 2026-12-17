@@ -1,0 +1,82 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+
+      # The stored key is a BouncyCastle keystore; the build signs with a PKCS12 copy of it.
+      - name: Prepare the signing key
+        env:
+          MORPHE_KEYSTORE_BASE64: ${{ secrets.MORPHE_KEYSTORE_BASE64 }}
+          MORPHE_KEY_PASSWORD: ${{ secrets.MORPHE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "${MORPHE_KEYSTORE_BASE64:-}" ]; then
+            echo "::warning::No signing secrets on this repository; the release APK will be unsigned."
+            exit 0
+          fi
+          echo "$MORPHE_KEYSTORE_BASE64" | tr -d '\r\n' | base64 --decode > "$RUNNER_TEMP/morphe.bks"
+          BCPROV_JAR=$(find "$ANDROID_HOME/cmdline-tools" -name "bcprov-*.jar" | head -n 1)
+          keytool -importkeystore \
+            -srckeystore "$RUNNER_TEMP/morphe.bks" -srcstoretype BKS -srcstorepass "" \
+            -srcalias Morphe -srckeypass "$MORPHE_KEY_PASSWORD" \
+            -providerclass org.bouncycastle.jce.provider.BouncyCastleProvider -providerpath "$BCPROV_JAR" \
+            -destkeystore "$RUNNER_TEMP/morphe.p12" -deststoretype PKCS12 \
+            -deststorepass "$MORPHE_KEY_PASSWORD" -destkeypass "$MORPHE_KEY_PASSWORD" -destalias Morphe
+          {
+            echo "MMW_KEYSTORE_FILE=$RUNNER_TEMP/morphe.p12"
+            echo "MMW_KEYSTORE_PASSWORD=$MORPHE_KEY_PASSWORD"
+            echo "MMW_KEY_ALIAS=Morphe"
+            echo "MMW_KEY_PASSWORD=$MORPHE_KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+
+      - name: Unit tests
+        run: ./gradlew --no-daemon testDebugUnitTest
+
+      - name: Release APK with R8
+        run: ./gradlew --no-daemon assembleRelease
+
+      - name: Verify the APK
+        run: |
+          set -euo pipefail
+          APK=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          echo "APK=$APK"
+          "$ANDROID_HOME"/build-tools/*/aapt2 dump badging "$APK" | head -3
+          "$ANDROID_HOME"/build-tools/*/apksigner verify --print-certs "$APK"
+          OUT="Modern-My-We-${GITHUB_REF_NAME}.apk"
+          cp "$APK" "$OUT"
+          echo "OUT_APK=$OUT" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: modern-my-we-release
+          path: ${{ env.OUT_APK }}
+
+      - name: Publish the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          NOTES="docs/release-notes/${GITHUB_REF_NAME}.md"
+          if [ -f "$NOTES" ]; then
+            gh release create "$GITHUB_REF_NAME" "$OUT_APK" --title "My We ${GITHUB_REF_NAME}" --notes-file "$NOTES"
+          else
+            gh release create "$GITHUB_REF_NAME" "$OUT_APK" --title "My We ${GITHUB_REF_NAME}" --generate-notes
+          fi

@@ -57,10 +57,12 @@ adb exec-out screencap -p > shots/login_ar_sheet.png
 # Live checks against the real portal over a slow mobile link, on the app's own screens
 adb emu network speed hsdpa || true
 adb emu network delay umts || true
-# A cold page: no WebView cache, so the portal really has to load over the slow link
-adb shell pm clear com.stardust.modernmywe || true
+# A fresh start, so the portal really has to load over the slow link
+adb shell am force-stop com.stardust.modernmywe
+sleep 3
 adb shell am start -n com.stardust.modernmywe/.MainActivity
-sleep 4
+sleep 6
+adb shell pidof com.stardust.modernmywe > shots/live_pid.txt || true
 adb shell input tap 540 661
 sleep 2
 adb shell input text "034594574"
@@ -86,6 +88,8 @@ adb exec-out screencap -p > shots/live_3a.png
 sleep 70
 adb exec-out screencap -p > shots/live_3_wrongpass.png
 adb shell logcat -d -s MMW:I | tail -40 > shots/live_log.txt || true
+adb shell logcat -d -b crash | tail -40 >> shots/live_log.txt || true
+adb shell pidof com.stardust.modernmywe >> shots/live_log.txt || true
 adb emu network speed full || true
 adb emu network delay none || true
 

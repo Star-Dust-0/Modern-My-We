@@ -66,6 +66,12 @@ android {
     testOptions {
         unitTests.isIncludeAndroidResources = false
     }
+    lint {
+        abortOnError = true
+        warningsAsErrors = false
+        // The release build is checked by the debug lint run; this keeps R8 the only release gate.
+        checkReleaseBuilds = false
+    }
 }
 
 dependencies {

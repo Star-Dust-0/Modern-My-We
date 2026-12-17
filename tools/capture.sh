@@ -50,6 +50,19 @@ shot login_ar --ez demo true --es screen login
 adb shell input tap 540 975
 sleep 3
 adb exec-out screencap -p > shots/login_ar_sheet.png
+# Live read of the real portal over a throttled connection: the service-type card must appear
+adb emu network speed gsm || true
+adb emu network delay gprs || true
+adb shell am force-stop com.stardust.modernmywe
+adb shell am start -n com.stardust.modernmywe/.MainActivity --es number 034594574
+sleep 55
+adb exec-out screencap -p > shots/login_live.png
+sleep 30
+adb exec-out screencap -p > shots/login_live_late.png
+adb shell logcat -d -s MMW:I | tail -40 > shots/login_live_log.txt || true
+adb emu network speed full || true
+adb emu network delay none || true
+
 adb shell cmd locale set-app-locales com.stardust.modernmywe --locales "" --user 0 || true
 adb shell cmd uimode night no
 

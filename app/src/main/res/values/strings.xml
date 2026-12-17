@@ -9,6 +9,7 @@
     <string name="section_password">Password</string>
     <string name="section_verification">Verification</string>
     <string name="section_service_type">Service type</string>
+    <string name="reading_service_types">Reading the service types from my.te.eg…</string>
     <string name="service_type_hint">Choose the service this number is on</string>
     <string name="err_choose_type">Choose the service type this line is on.</string>
     <string name="service_number">Service number</string>

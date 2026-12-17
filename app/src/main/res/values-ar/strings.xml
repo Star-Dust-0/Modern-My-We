@@ -6,6 +6,7 @@
     <string name="section_line">الخط</string>
     <string name="section_password">كلمة السر</string>
     <string name="section_service_type">نوع الخدمة</string>
+    <string name="reading_service_types">بيقرأ أنواع الخدمة من الموقع…</string>
     <string name="service_type_hint">اختار الخدمة اللي الرقم عليها</string>
     <string name="err_choose_type">اختار نوع الخدمة اللي الخط عليها.</string>
     <string name="section_verification">التحقق</string>

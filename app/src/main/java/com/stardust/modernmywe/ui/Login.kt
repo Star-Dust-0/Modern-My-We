@@ -26,6 +26,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.runtime.Composable
@@ -367,6 +368,7 @@ private fun Field(
  * The options are the portal's own list, read from its page, so the app never guesses a service
  * name. Nothing is chosen for the user: a wrong type would send the sign-in to the wrong service.
  */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun ServiceTypeField(options: List<String>, selected: String?, onSelect: (String) -> Unit) {
     val c = appColors()
@@ -388,7 +390,7 @@ private fun ServiceTypeField(options: List<String>, selected: String?, onSelect:
                 FontWeight.Medium,
                 Modifier.weight(1f),
             )
-            Canvas(Modifier.size(18.dp)) { iconChevron(64f, c.ter) }
+            Canvas(Modifier.size(18.dp)) { iconChevron(27f, 27f, c.ter) }
         }
     }
     if (!open) return

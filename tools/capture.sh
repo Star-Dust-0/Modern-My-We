@@ -46,7 +46,3 @@ adb shell cmd uimode night no
 adb shell wm size > shots/wm.txt
 adb shell wm density >> shots/wm.txt
 adb shell dumpsys window | grep -i "statusBars" | head -5 >> shots/wm.txt || true
-for pair in home:01_home usage:02_usage; do
-  n=${pair%%:*}; s=${pair##*:}
-  python3 tools/compare.py spec/$s.png shots/$n.png shots/$n > shots/$n.txt 2>&1 || true
-done

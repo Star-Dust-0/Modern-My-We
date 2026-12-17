@@ -1,0 +1,117 @@
+package com.stardust.modernmywe.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.material.ripple.rememberRipple
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+
+/**
+ * The approved renders are 1080 x 2400 px at density 3.0. Icons and rings are still drawn in
+ * those design pixels; layout is expressed in dp and sp so it adapts to the screen and the font size.
+ */
+fun DrawScope.u(v: Float): Float = v * density / 3f
+fun DrawScope.u(v: Int): Float = u(v.toFloat())
+
+/** Soft card shadow tuned against the render. */
+fun Modifier.cardShadow(shape: Shape): Modifier = this.shadow(
+    elevation = 14.dp,
+    shape = shape,
+    clip = false,
+    ambientColor = Color(0x331B2A50),
+    spotColor = Color(0x331B2A50),
+)
+
+/** A whole row or card that can be pressed: standard ripple, a button role, and a 48 dp target. */
+@Composable
+fun Clickable(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    role: Role = Role.Button,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    Box(
+        modifier
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .clickable(
+                enabled = enabled,
+                role = role,
+                indication = rememberRipple(),
+                interactionSource = remember { MutableInteractionSource() },
+                onClick = onClick,
+            ),
+    ) { content() }
+}
+
+/** A text size in sp, for the few places that need the unit itself. */
+val Int.sp3 get() = androidx.compose.ui.unit.TextUnit(this.toFloat(), androidx.compose.ui.unit.TextUnitType.Sp)
+
+/** One line of text in the app's own type scale; sizes are sp, so the system font size applies. */
+@Composable
+fun Body(
+    text: String,
+    size: Float,
+    color: Color,
+    weight: FontWeight = FontWeight.Normal,
+    modifier: Modifier = Modifier,
+    maxLines: Int = Int.MAX_VALUE,
+    align: TextAlign = TextAlign.Start,
+) {
+    BasicText(
+        text = text,
+        modifier = modifier,
+        style = TextStyle(
+            fontSize = size.sp,
+            color = color,
+            fontWeight = weight,
+            textAlign = align,
+            platformStyle = PlatformTextStyle(includeFontPadding = false),
+        ),
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+/** Direction-aware glyphs (back, chevron) flip with the layout direction. */
+@Composable
+fun Modifier.mirrorInRtl(): Modifier {
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    return if (rtl) this.scale(scaleX = -1f, scaleY = 1f) else this
+}
+
+/** The four bottom-bar glyphs, drawn in a fixed 24 dp box whatever the screen size. */
+@Composable
+fun NavGlyph(index: Int, color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(24.dp)) {
+        // 36 design px is the centre of a 24 dp box at density 3.
+        when (index) {
+            0 -> iconHome(36f, 36f, color)
+            1 -> iconChart(36f, 36f, color)
+            2 -> iconDoc(36f, 36f, color)
+            else -> iconPerson(36f, 36f, color)
+        }
+    }
+}

@@ -1,0 +1,55 @@
+package com.stardust.modernmywe.ui
+
+import com.stardust.modernmywe.data.LineData
+
+/** Debug-only start options so screens can be captured without a live account. */
+data class Launch(val demo: Boolean = false, val screen: String = "")
+
+enum class AppPhase { Locked, Login, Working, Ready }
+
+/** What went wrong. The words come from the string resources, in the phone's language. */
+enum class AppErrorKind {
+    NoPage,
+    Offline,
+    NoAnswer,
+    Slow,
+    CodeNotAccepted,
+    MissingCredentials,
+    InvalidNumber,
+    PortalChanged,
+    Rejected,
+    FingerprintsChanged,
+    VaultUnreadable,
+    UnlockCancelled,
+    NoBiometric,
+}
+
+/** [detail] is the portal's own error line when it sent one. */
+data class AppError(val kind: AppErrorKind, val detail: String? = null)
+
+/** A short message for the user after an action, not an error. */
+enum class AppNote { SaveUnavailable, SaveFailed, NotSaved, SignedOut, SwitchLine, PortalChanged }
+
+/**
+ * The one immutable description of what the app is showing. Every screen reads this and nothing
+ * else, so a screen can never disagree with the state machine behind it.
+ */
+data class AppUiState(
+    val phase: AppPhase = AppPhase.Locked,
+    val tab: Int = 0,
+    val lineData: LineData? = null,
+    val lastUpdatedMillis: Long? = null,
+    val isRefreshing: Boolean = false,
+    val error: AppError? = null,
+    val captchaBytes: ByteArray? = null,
+    val showSite: Boolean = false,
+    val hasSavedCreds: Boolean = false,
+    val selectedLineIndex: Int = 0,
+    val number: String = "",
+    val password: String = "",
+    val code: String = "",
+    val busy: Boolean = false,
+    val demo: Boolean = false,
+    val note: AppNote? = null,
+    val fromCache: Boolean = false,
+)

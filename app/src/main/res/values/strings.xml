@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">My We</string>
+
+    <!-- sign in -->
+    <string name="sign_in_subtitle">Sign in to your line</string>
+    <string name="unlock_subtitle">Unlock to see your line</string>
+    <string name="section_line">Line</string>
+    <string name="section_password">Password</string>
+    <string name="section_verification">Verification</string>
+    <string name="service_number">Service number</string>
+    <string name="password_label">Password</string>
+    <string name="code_hint">Type the letters</string>
+    <string name="new_code">New code</string>
+    <string name="sign_in">Sign in</string>
+    <string name="signing_in">Signing in…</string>
+    <string name="unlock">Unlock</string>
+    <string name="unlocking">Unlocking…</string>
+    <string name="waiting_fingerprint">Waiting for your fingerprint</string>
+    <string name="saved_sign_in">Your sign-in is saved</string>
+    <string name="tap_unlock">Tap Unlock to open your line</string>
+    <string name="sign_in_with_password">Sign in with my password instead</string>
+    <string name="clear_saved_data">Clear saved data</string>
+    <string name="open_site">Open my.te.eg</string>
+    <string name="privacy_note">Your password is kept encrypted on this phone, unlocked by your fingerprint, and never logged or exported.</string>
+    <string name="image_not_loaded">Image not loaded</string>
+    <string name="verification_image">Verification image</string>
+    <string name="show_password">Show password</string>
+    <string name="hide_password">Hide password</string>
+    <string name="site_note">Sign in on my.te.eg, then go back.</string>
+
+    <!-- home and usage -->
+    <string name="refresh">Refresh</string>
+    <string name="refreshing">Refreshing…</string>
+    <string name="usage_details">Usage details</string>
+    <string name="back">Back</string>
+    <string name="balance">Balance</string>
+    <string name="add_ons">Add-ons</string>
+    <string name="recharge_history">Recharge history</string>
+    <string name="last_updated">Last updated %1$s</string>
+    <string name="left_label">left</string>
+    <string name="of_label">of %1$s</string>
+    <string name="used_label">%1$s used</string>
+    <string name="expires">Expires %1$s</string>
+    <string name="renews">Renews %1$s</string>
+    <string name="in_days">in %1$d days</string>
+    <string name="percent_left">%1$d%%</string>
+    <string name="no_usage">The portal returned no usage for this line.</string>
+    <string name="last_recharge">Last recharge %1$s · EGP %2$s</string>
+    <string name="no_recent_recharge">No recent recharge found</string>
+    <string name="balance_after">Balance after EGP %1$s</string>
+    <string name="amount_added">+ EGP %1$s</string>
+    <string name="no_recharges">No recharge on this line yet.</string>
+    <string name="offline_cached">Showing the last saved data. Pull down to try again.</string>
+
+    <!-- tabs -->
+    <string name="tab_home">Home</string>
+    <string name="tab_usage">Usage</string>
+    <string name="tab_recharges">Recharges</string>
+    <string name="tab_account">Account</string>
+
+    <!-- account -->
+    <string name="account_line_info">Line</string>
+    <string name="account_lines">Lines on this account</string>
+    <string name="account_lock">Biometric lock</string>
+    <string name="account_lock_on">Saved sign-in, unlocked by your fingerprint</string>
+    <string name="account_lock_off">No saved sign-in on this phone</string>
+    <string name="sign_out">Sign out</string>
+    <string name="app_version">Version %1$s</string>
+    <string name="plan_label">Plan</string>
+    <string name="renews_label">Renews %1$s</string>
+    <string name="days_to_renewal">in %1$d days</string>
+    <string name="no_plan">No plan reported by the portal</string>
+    <string name="invalid_number">Enter the 11-digit service number, like 01012345678.</string>
+    <string name="switch_line_note">Switch the line on my.te.eg, then come back.</string>
+    <string name="portal_changed">The portal sign-in page changed, so the app opened my.te.eg itself.</string>
+    <string name="total_recharged">Total EGP %1$s in %2$d recharges</string>
+    <string name="active_line">Active line</string>
+    <string name="signed_out">Signed out. Saved data cleared.</string>
+    <string name="switch_line">Switch line</string>
+    <string name="settings">App</string>
+    <string name="err_no_page">The portal page could not start.</string>
+    <string name="err_offline">Can\'t reach my.te.eg. Check your connection and try again.</string>
+    <string name="err_no_answer">The portal did not answer. Check your connection and try again.</string>
+    <string name="err_slow">my.te.eg is taking too long to answer. Try again in a minute.</string>
+    <string name="err_code">That code was not accepted.</string>
+    <string name="err_missing">Enter your service number and password.</string>
+    <string name="err_rejected">Sign in failed. Check your service number and password.</string>
+    <string name="err_portal_changed">The portal sign-in page changed, so the app opened my.te.eg itself.</string>
+    <string name="err_fingerprints">Your fingerprints changed, so the saved sign-in was cleared. Sign in again.</string>
+    <string name="err_unreadable">The saved sign-in could not be read. Sign in again.</string>
+    <string name="err_unlock_cancelled">Unlock was cancelled.</string>
+    <string name="err_no_biometric">Fingerprint unlock is off on this phone. Sign in again.</string>
+    <string name="note_save_unavailable">Fingerprint unlock is off on this phone, so the sign-in was not saved.</string>
+    <string name="note_save_failed">The sign-in could not be saved.</string>
+    <string name="note_not_saved">Not saved. You can sign in again next time.</string>
+</resources>

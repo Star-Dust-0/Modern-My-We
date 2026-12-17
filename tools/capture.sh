@@ -75,10 +75,13 @@ adb exec-out screencap -p > shots/live_2_nopass.png
 adb shell input tap 540 1382
 sleep 2
 adb shell input text "Wrong1234"
-adb shell input keyevent 4
 sleep 2
-adb shell input tap 540 1867
-sleep 75
+# The keyboard's own Done key is the field's submit action, so the press does not depend on where
+# the Sign in button sits once an error line has pushed it down
+adb shell input tap 981 2083
+sleep 8
+adb exec-out screencap -p > shots/live_3a.png
+sleep 70
 adb exec-out screencap -p > shots/live_3_wrongpass.png
 adb shell logcat -d -s MMW:I | tail -40 > shots/live_log.txt || true
 adb emu network speed full || true

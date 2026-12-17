@@ -224,13 +224,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         val creds = Creds(s.number, s.password)
         pendingSave = creds
-        signIn(creds)
+        signIn(creds, s.serviceType)
     }
 
-    private fun signIn(creds: Creds) {
+    private fun signIn(creds: Creds, serviceType: String? = null) {
         session = creds
         _state.update { it.copy(busy = true, error = null, captchaBytes = null, code = "") }
-        viewModelScope.launch { applyResult(controller.signIn(creds.number, creds.password)) }
+        viewModelScope.launch { applyResult(controller.signIn(creds.number, creds.password, serviceType)) }
     }
 
     private fun submitCode() {
@@ -260,6 +260,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             is PortalResult.NeedsCaptcha -> _state.update {
                 it.copy(phase = AppPhase.Login, busy = false, captchaBytes = result.image, code = "")
+            }
+            is PortalResult.NeedsServiceType -> _state.update {
+                // The page asked which service this number is; its own list is what the user sees.
+                val keep = it.serviceType?.takeIf { v -> result.options.any { o -> o == v } }
+                it.copy(
+                    phase = AppPhase.Login, busy = false, serviceTypes = result.options,
+                    serviceType = keep, error = if (keep == null) AppError(AppErrorKind.ChooseServiceType) else null,
+                )
             }
             is PortalResult.Failed -> {
                 val error = AppError(errorKind(result.error), result.detail)
@@ -354,6 +362,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun onPassword(v: String) { _state.update { it.copy(password = v) } }
 
     fun onCode(v: String) { _state.update { it.copy(code = v) } }
+
+    /** The service type the user picked out of the list the portal's own page offered. */
+    fun onServiceType(v: String) { _state.update { it.copy(serviceType = v) } }
 
     fun selectTab(i: Int) { _state.update { it.copy(tab = i) } }
 

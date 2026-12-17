@@ -4,26 +4,42 @@ package com.stardust.modernmywe.portal
  * JavaScript that drives the portal's own sign-in page inside the WebView.
  *
  * The page builds and signs every request itself. Nothing here knows a service path or a field of
- * the service API: the app only types into the page's own inputs, presses the page's own button,
- * and reads back what the page shows. The captcha image is read from the page and drawn natively.
+ * the service API: the app only types into the page's own inputs, reads the choices the page offers,
+ * presses the page's own button, and reads back what the page shows.
+ *
+ * The steps are separate on purpose. Typing and pressing in one turn raced the page's own re-render:
+ * its Login button stays disabled until React has re-rendered with the typed values, so a click sent
+ * in the same turn is swallowed and the attempt ends in a timeout with nothing on the wire.
  */
 object LoginJs {
 
     private fun q(s: String): String = org.json.JSONObject.quote(s)
 
-    /**
-     * Types the line number and password into the page and presses its Login button.
-     *
-     * The selectors fall back from the ids the portal is known to use to the placeholder and the
-     * button's own words in English or Arabic, so a re-labelled form still gets filled. The result
-     * says whether a form was found at all; when it was not, the app offers the site itself.
-     */
-    fun fill(number: String, password: String): String = """
-(function () {
-  var n = ${q(number)}, p = ${q(password)};
+    /** Finds the service-number input, falling back from the known id to the visible labels. */
+    private const val NUMBER_INPUT = """
   function vis(e) { return !!(e && e.offsetParent); }
   function words(e) {
     return ((e.innerText || '') + ' ' + (e.value || '') + ' ' + (e.getAttribute('aria-label') || '') + ' ' + (e.placeholder || '')).toLowerCase();
+  }
+  function findNumber() {
+    var u = document.getElementById('login_loginid_input_01');
+    if (u) return u;
+    var ins = document.querySelectorAll('input');
+    for (var i = 0; i < ins.length; i++) {
+      var s = words(ins[i]);
+      if (vis(ins[i]) && ins[i].type !== 'password' && (s.indexOf('service') !== -1 || s.indexOf('number') !== -1 || s.indexOf('\u0631\u0642\u0645') !== -1)) return ins[i];
+    }
+    for (var j = 0; j < ins.length; j++) {
+      if (vis(ins[j]) && ins[j].type !== 'password' && ins[j].type !== 'hidden') return ins[j];
+    }
+    return null;
+  }
+  function findPassword() {
+    var w = document.getElementById('login_password_input_01');
+    if (w) return w;
+    var ins = document.querySelectorAll('input');
+    for (var i = 0; i < ins.length; i++) { if (vis(ins[i]) && ins[i].type === 'password') return ins[i]; }
+    return null;
   }
   function setv(el, v) {
     if (!el) return false;
@@ -35,38 +51,145 @@ object LoginJs {
     el.dispatchEvent(new Event('blur', { bubbles: true }));
     return el.value === v;
   }
-  var ins = document.querySelectorAll('input');
-  var u = document.getElementById('login_loginid_input_01');
-  var w = document.getElementById('login_password_input_01');
-  if (!u) {
-    for (var i = 0; i < ins.length; i++) {
-      var s = words(ins[i]);
-      if (vis(ins[i]) && ins[i].type !== 'password' && (s.indexOf('service') !== -1 || s.indexOf('number') !== -1 || s.indexOf('\u0631\u0642\u0645') !== -1)) { u = ins[i]; break; }
-    }
-  }
-  if (!u) {
-    for (var i = 0; i < ins.length; i++) {
-      if (vis(ins[i]) && ins[i].type !== 'password' && ins[i].type !== 'hidden') { u = ins[i]; break; }
-    }
-  }
-  if (!w) {
-    for (var i = 0; i < ins.length; i++) { if (vis(ins[i]) && ins[i].type === 'password') { w = ins[i]; break; } }
-  }
-  var okU = setv(u, n), okP = setv(w, p);
-  var labels = ['login', 'sign in', 'signin', 'log in', '\u062f\u062e\u0648\u0644', '\u062a\u0633\u062c\u064a\u0644'];
-  var btn = null, all = document.querySelectorAll('button, [role=button], input[type=submit]');
-  for (var i = 0; i < all.length && !btn; i++) {
-    if (!vis(all[i])) continue;
-    var t = words(all[i]);
-    for (var k = 0; k < labels.length; k++) { if (t.indexOf(labels[k]) !== -1) { btn = all[i]; break; } }
-  }
-  if (!btn) {
+  function findLoginButton() {
+    var labels = ['login', 'sign in', 'signin', 'log in', '\u062f\u062e\u0648\u0644', '\u062a\u0633\u062c\u064a\u0644'];
+    var all = document.querySelectorAll('button, [role=button], input[type=submit]');
     for (var i = 0; i < all.length; i++) {
-      if (vis(all[i]) && String(all[i].className).indexOf('ant-btn-primary') !== -1) { btn = all[i]; break; }
+      if (!vis(all[i])) continue;
+      var t = words(all[i]);
+      for (var k = 0; k < labels.length; k++) { if (t.indexOf(labels[k]) !== -1) return all[i]; }
+    }
+    for (var j = 0; j < all.length; j++) {
+      if (vis(all[j]) && String(all[j].className).indexOf('ant-btn-primary') !== -1) return all[j];
+    }
+    return null;
+  }
+"""
+
+    /** Types the service number into the page's own field. */
+    fun setNumber(number: String): String = """
+(function () {
+$NUMBER_INPUT
+  var u = findNumber();
+  return JSON.stringify({ ok: setv(u, ${q(number)}), form: !!u });
+})()
+""".trimIndent()
+
+    /** Types the password into the page's own field. */
+    fun setPassword(password: String): String = """
+(function () {
+$NUMBER_INPUT
+  var w = findPassword();
+  return JSON.stringify({ ok: setv(w, ${q(password)}), form: !!w });
+})()
+""".trimIndent()
+
+    /**
+     * Presses the page's own Login button and reports whether it was actually pressable. The page
+     * keeps the button disabled until it has re-rendered with the typed values, so the caller must
+     * look at [enabled] and press again instead of assuming the click landed.
+     */
+    val PRESS = """
+(function () {
+$NUMBER_INPUT
+  var btn = findLoginButton();
+  if (!btn) return JSON.stringify({ btn: false, enabled: false, pressed: false });
+  var enabled = !btn.disabled && btn.getAttribute('aria-disabled') !== 'true';
+  if (enabled) btn.click();
+  return JSON.stringify({ btn: true, enabled: enabled, pressed: enabled });
+})()
+""".trimIndent()
+
+    /** Whether the page's Login button is there and pressable right now. */
+    val BUTTON = """
+(function () {
+$NUMBER_INPUT
+  var btn = findLoginButton();
+  return JSON.stringify({ btn: !!btn, enabled: !!btn && !btn.disabled && btn.getAttribute('aria-disabled') !== 'true' });
+})()
+""".trimIndent()
+
+    /**
+     * Opens the service-type selector the page shows for a line that is not a mobile number.
+     *
+     * The list is not hardcoded here: the page owns it (WE OneHome, the landline, home internet),
+     * so this only opens whatever selector the page itself rendered and leaves the reading to
+     * [SERVICE_READ]. When the page shows no selector this reports found:false and the app carries
+     * on with the number alone.
+     */
+    val SERVICE_OPEN = """
+(function () {
+  function vis(e) { return !!(e && e.offsetParent); }
+  var sel = null, all = document.querySelectorAll('.ant-select, [role=combobox], select');
+  for (var i = 0; i < all.length; i++) {
+    if (!vis(all[i])) continue;
+    var t = ((all[i].innerText || '') + ' ' + (all[i].getAttribute('aria-label') || '') + ' ' + (all[i].id || '')).toLowerCase();
+    if (t.indexOf('password') !== -1 || t.indexOf('password') !== -1) continue;
+    sel = all[i]; break;
+  }
+  if (!sel) return JSON.stringify({ found: false });
+  var trigger = sel.querySelector('.ant-select-selector') || sel;
+  trigger.click();
+  var ev = document.createEvent('MouseEvents');
+  ev.initMouseEvent('mousedown', true, true, window, 0, 0, 0, 0, 0, false, false, false, false, 0, null);
+  trigger.dispatchEvent(ev);
+  return JSON.stringify({ found: true, current: (sel.innerText || '').trim().slice(0, 80) });
+})()
+""".trimIndent()
+
+    /**
+     * Reads the options the page is offering in its open service-type list, in the page's own words
+     * and order, so the app can show exactly what my.te.eg shows.
+     */
+    val SERVICE_READ = """
+(function () {
+  function vis(e) { return !!(e && e.offsetParent); }
+  var out = [], seen = {};
+  function add(t) {
+    t = (t || '').replace(/\s+/g, ' ').trim();
+    if (!t || seen[t]) return;
+    seen[t] = 1; out.push(t);
+  }
+  var opts = document.querySelectorAll('.ant-select-item-option, .ant-select-dropdown li, [role=option]');
+  for (var i = 0; i < opts.length; i++) { if (vis(opts[i])) add(opts[i].innerText); }
+  if (!out.length) {
+    var sels = document.querySelectorAll('select');
+    for (var j = 0; j < sels.length; j++) {
+      if (!vis(sels[j])) continue;
+      for (var k = 0; k < sels[j].options.length; k++) add(sels[j].options[k].text);
     }
   }
-  if (btn) btn.click();
-  return JSON.stringify({ u: okU, p: okP, btn: !!btn, form: !!(u || w) });
+  return JSON.stringify({ options: out });
+})()
+""".trimIndent()
+
+    /** Picks the option whose own words the user chose, then closes the list. */
+    fun serviceChoose(label: String): String = """
+(function () {
+  function vis(e) { return !!(e && e.offsetParent); }
+  var want = ${q(label)}.replace(/\s+/g, ' ').trim();
+  var opts = document.querySelectorAll('.ant-select-item-option, .ant-select-dropdown li, [role=option]');
+  for (var i = 0; i < opts.length; i++) {
+    if (!vis(opts[i])) continue;
+    var t = (opts[i].innerText || '').replace(/\s+/g, ' ').trim();
+    if (t === want || t.indexOf(want) !== -1) {
+      opts[i].click();
+      return JSON.stringify({ picked: true, text: t });
+    }
+  }
+  var sels = document.querySelectorAll('select');
+  for (var j = 0; j < sels.length; j++) {
+    if (!vis(sels[j])) continue;
+    for (var k = 0; k < sels[j].options.length; k++) {
+      var s = (sels[j].options[k].text || '').replace(/\s+/g, ' ').trim();
+      if (s === want || s.indexOf(want) !== -1) {
+        sels[j].selectedIndex = k;
+        sels[j].dispatchEvent(new Event('change', { bubbles: true }));
+        return JSON.stringify({ picked: true, text: s });
+      }
+    }
+  }
+  return JSON.stringify({ picked: false });
 })()
 """.trimIndent()
 
@@ -77,7 +200,7 @@ object LoginJs {
     val PROBE = """
 (function () {
   function vis(e) { return !!(e && e.offsetParent); }
-  var out = { url: location.href, inputs: false, form: false, modal: false, img: '', imgUrl: '', code: false, ok: false, err: '' };
+  var out = { url: location.href, inputs: false, form: false, modal: false, img: '', imgUrl: '', code: false, ok: false, err: '', submitted: false };
   var u = document.getElementById('login_loginid_input_01');
   out.inputs = vis(u);
   var allIns = document.querySelectorAll('input');
@@ -103,8 +226,19 @@ object LoginJs {
   for (var k = 0; k < bs.length; k++) {
     if (vis(bs[k]) && String(bs[k].className).indexOf('ant-btn-primary') !== -1) out.ok = true;
   }
-  var e = document.querySelector('.ant-form-item-explain-error, .ant-message-error, [class*=error_tip], [class*=errorMsg], [class*=error_info]');
+  // The page's own error line. Its class has changed between builds, so this looks at the
+  // containers it uses now and, last, at the words it shows: an error the app cannot read is an
+  // error the user never sees, and the attempt ends in a timeout instead.
+  var e = document.querySelector('.ant-form-item-explain-error, .ant-form-item-explain, .ant-message-error, .ant-alert-message, [class*=error_tip], [class*=errorMsg], [class*=error_info], [class*=error-message], [class*=errorText]');
   if (vis(e)) out.err = (e.innerText || '').trim().slice(0, 200);
+  if (!out.err) {
+    var words = /(incorrect|invalid|wrong|not match|failed|error|\u062e\u0637\u0623|\u063a\u064a\u0631 \u0635\u062d\u064a\u062d|\u0645\u0634 \u0635\u062d\u064a\u062d|\u0641\u0634\u0644)/i;
+    var lines = (document.body.innerText || '').split('\n');
+    for (var m = lines.length - 1; m >= 0; m--) {
+      var line = (lines[m] || '').trim();
+      if (line.length > 4 && line.length < 160 && words.test(line)) { out.err = line; break; }
+    }
+  }
   return JSON.stringify(out);
 })()
 """.trimIndent()
@@ -152,7 +286,7 @@ object LoginJs {
     val SHAPE = """
 (function () {
   function vis(e) { return !!(e && e.offsetParent); }
-  var out = { url: location.href, inputs: [], buttons: [], imgs: 0 };
+  var out = { url: location.href, inputs: [], buttons: [], selects: [], imgs: 0 };
   var ins = document.querySelectorAll('input');
   for (var i = 0; i < ins.length; i++) {
     if (vis(ins[i])) out.inputs.push({ id: ins[i].id, type: ins[i].type, ph: ins[i].placeholder });
@@ -161,8 +295,10 @@ object LoginJs {
   for (var j = 0; j < bs.length; j++) {
     if (vis(bs[j])) out.buttons.push((bs[j].innerText || '').trim().slice(0, 24));
   }
+  var ss = document.querySelectorAll('.ant-select, select');
+  for (var k = 0; k < ss.length; k++) { if (vis(ss[k])) out.selects.push((ss[k].innerText || '').trim().slice(0, 40)); }
   var ims = document.querySelectorAll('img');
-  for (var k = 0; k < ims.length; k++) { if (vis(ims[k]) && ims[k].width >= 60) out.imgs++; }
+  for (var m = 0; m < ims.length; m++) { if (vis(ims[m]) && ims[m].width >= 60) out.imgs++; }
   return JSON.stringify(out);
 })()
 """.trimIndent()

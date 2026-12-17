@@ -26,6 +26,8 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -71,7 +73,10 @@ fun LoginScreen(
     error: AppError?,
     busy: Boolean,
     canClear: Boolean,
+    serviceTypes: List<String>,
+    serviceType: String?,
     onNumber: (String) -> Unit,
+    onServiceType: (String) -> Unit,
     onPassword: (String) -> Unit,
     onCode: (String) -> Unit,
     onRefresh: () -> Unit,
@@ -110,6 +115,16 @@ fun LoginScreen(
                 onNext = { passwordFocus.requestFocus() },
                 onDone = onSubmit,
             )
+        }
+        if (serviceTypes.isNotEmpty()) {
+            Spacer(Modifier.height(CardGap))
+            InfoCard(stringResource(R.string.section_service_type)) {
+                ServiceTypeField(
+                    options = serviceTypes,
+                    selected = serviceType,
+                    onSelect = onServiceType,
+                )
+            }
         }
         Spacer(Modifier.height(CardGap))
         InfoCard(stringResource(R.string.section_password)) {
@@ -344,6 +359,94 @@ private fun Field(
             }
         },
     )
+}
+
+/**
+ * The service type the portal asked for, in the app's own card.
+ *
+ * The options are the portal's own list, read from its page, so the app never guesses a service
+ * name. Nothing is chosen for the user: a wrong type would send the sign-in to the wrong service.
+ */
+@Composable
+private fun ServiceTypeField(options: List<String>, selected: String?, onSelect: (String) -> Unit) {
+    val c = appColors()
+    val shape = RoundedCornerShape(16.dp)
+    var open by remember { mutableStateOf(false) }
+    Clickable(onClick = { open = true }, role = Role.Button) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .background(if (open) c.blueSoft else c.fieldBg, shape)
+                .border(1.dp, if (open) c.blueSoft else c.fieldBorder, shape)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Body(
+                selected ?: stringResource(R.string.service_type_hint),
+                15f,
+                if (selected == null) c.ter else c.ink,
+                FontWeight.Medium,
+                Modifier.weight(1f),
+            )
+            Canvas(Modifier.size(18.dp)) { iconChevron(64f, c.ter) }
+        }
+    }
+    if (!open) return
+    // One UI's own way of asking: the page dims and a sheet rises from the bottom with the choices
+    // the portal's page gave. The app draws it itself so the choice is a plain tap, not a web menu.
+    Popup(
+        alignment = Alignment.BottomCenter,
+        onDismissRequest = { open = false },
+        properties = PopupProperties(focusable = true, usePlatformDefaultWidth = false),
+    ) {
+        Box(Modifier.fillMaxSize()) {
+            Clickable(onClick = { open = false }, modifier = Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)))
+            }
+            Column(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .background(c.card, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                    .navigationBarsPadding()
+                    .padding(top = 10.dp, bottom = 12.dp),
+            ) {
+                Box(
+                    Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .size(width = 38.dp, height = 5.dp)
+                        .background(c.dot, RoundedCornerShape(3.dp)),
+                )
+                Body(
+                    stringResource(R.string.section_service_type),
+                    13f,
+                    c.sec,
+                    FontWeight.SemiBold,
+                    Modifier.padding(start = 26.dp, end = 26.dp, top = 14.dp, bottom = 4.dp),
+                )
+                options.forEachIndexed { i, option ->
+                    if (i > 0) Box(Modifier.fillMaxWidth().padding(horizontal = 26.dp).height(1.dp).background(c.divider))
+                    Clickable(onClick = { onSelect(option); open = false }, role = Role.RadioButton) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 26.dp, vertical = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Body(
+                                option,
+                                16f,
+                                c.ink,
+                                if (option == selected) FontWeight.Bold else FontWeight.Normal,
+                                Modifier.weight(1f),
+                            )
+                            if (option == selected) {
+                                Body("\u2713", 16f, c.blue, FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable

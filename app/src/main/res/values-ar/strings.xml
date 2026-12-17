@@ -5,6 +5,9 @@
     <string name="unlock_subtitle">افتح علشان تشوف خطك</string>
     <string name="section_line">الخط</string>
     <string name="section_password">كلمة السر</string>
+    <string name="section_service_type">نوع الخدمة</string>
+    <string name="service_type_hint">اختار الخدمة اللي الرقم عليها</string>
+    <string name="err_choose_type">اختار نوع الخدمة اللي الخط عليها.</string>
     <string name="section_verification">التحقق</string>
     <string name="service_number">رقم الخدمة</string>
     <string name="password_label">كلمة السر</string>

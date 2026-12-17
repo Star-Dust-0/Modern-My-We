@@ -67,6 +67,14 @@ fun DrawScope.iconBack(cx: Float, cy: Float, color: Color) {
 }
 
 
+/** The small chevron a One UI dropdown carries; it points down in both languages. */
+fun DrawScope.iconChevron(cx: Float, cy: Float, color: Color) {
+    val p = Path().apply {
+        moveTo(u(cx - 12), u(cy - 5)); lineTo(u(cx), u(cy + 8)); lineTo(u(cx + 12), u(cy - 5))
+    }
+    drawPath(p, color, style = strokeStyle(3.5f))
+}
+
 fun DrawScope.iconEye(cx: Float, cy: Float, color: Color) {
     val p = Path().apply {
         moveTo(u(cx - 18), u(cy)); cubicTo(u(cx - 10), u(cy - 21), u(cx + 10), u(cy - 21), u(cx + 18), u(cy))

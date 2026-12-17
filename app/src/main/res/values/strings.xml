@@ -99,4 +99,8 @@
     <string name="note_save_unavailable">Fingerprint unlock is off on this phone, so the sign-in was not saved.</string>
     <string name="note_save_failed">The sign-in could not be saved.</string>
     <string name="note_not_saved">Not saved. You can sign in again next time.</string>
+    <string name="stage_loading_page">Loading my.te.eg…</string>
+    <string name="stage_reading_types">Reading the service types from my.te.eg…</string>
+    <string name="stage_signing_in">Signing in…</string>
+    <string name="stage_waiting">Waiting for my.te.eg to answer…</string>
 </resources>

@@ -50,16 +50,33 @@ shot login_ar --ez demo true --es screen login
 adb shell input tap 540 975
 sleep 3
 adb exec-out screencap -p > shots/login_ar_sheet.png
-# Live read of the real portal over a throttled connection: the service-type card must appear
+# Live checks against the real portal over a throttled link, on the app's own screens
 adb emu network speed gsm || true
 adb emu network delay gprs || true
 adb shell am force-stop com.stardust.modernmywe
-adb shell am start -n com.stardust.modernmywe/.MainActivity --es number 034594574
-sleep 55
-adb exec-out screencap -p > shots/login_live.png
-sleep 30
-adb exec-out screencap -p > shots/login_live_late.png
-adb shell logcat -d -s MMW:I | tail -40 > shots/login_live_log.txt || true
+adb shell am start -n com.stardust.modernmywe/.MainActivity
+sleep 25
+# 1. a landline number: the page's own service-type list must land in the app
+adb shell input tap 540 661
+sleep 2
+adb shell input text "034594574"
+adb shell input keyevent 4
+sleep 45
+adb exec-out screencap -p > shots/live_1_types.png
+# 2. Sign in with the password empty: the app's own error, still on the app's screen
+adb shell input tap 540 1867
+sleep 8
+adb exec-out screencap -p > shots/live_2_nopass.png
+# 3. a wrong password: the portal's own message, still on the app's screen
+adb shell input tap 540 1382
+sleep 2
+adb shell input text "Wrong1234"
+adb shell input keyevent 4
+sleep 2
+adb shell input tap 540 1867
+sleep 75
+adb exec-out screencap -p > shots/live_3_wrongpass.png
+adb shell logcat -d -s MMW:I | tail -40 > shots/live_log.txt || true
 adb emu network speed full || true
 adb emu network delay none || true
 

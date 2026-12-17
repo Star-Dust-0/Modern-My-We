@@ -89,6 +89,14 @@ object LoginJs {
   }
 """
 
+    /** Whether the page's own sign-in form is there to be filled right now. */
+    val FORM = """
+(function () {
+$NUMBER_INPUT
+  return JSON.stringify({ form: !!findNumber(), password: !!findPassword(), button: !!findLoginButton() });
+})()
+""".trimIndent()
+
     /** Types the service number into the page's own field. */
     fun setNumber(number: String): String = """
 (function () {

@@ -1,6 +1,7 @@
 package com.stardust.modernmywe.ui
 
 import com.stardust.modernmywe.data.LineData
+import com.stardust.modernmywe.portal.WorkStage
 
 /** Debug-only start options so screens can be captured without a live account. */
 data class Launch(val demo: Boolean = false, val screen: String = "", val number: String = "")
@@ -55,6 +56,8 @@ data class AppUiState(
     val serviceType: String? = null,
     /** True while the app is still reading the page's list for the number he typed. */
     val readingServiceTypes: Boolean = false,
+    /** What the sign-in is doing right now. */
+    val stage: WorkStage = WorkStage.Idle,
     val busy: Boolean = false,
     val demo: Boolean = false,
     val note: AppNote? = null,

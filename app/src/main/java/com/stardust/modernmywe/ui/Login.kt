@@ -77,6 +77,7 @@ fun LoginScreen(
     serviceTypes: List<String>,
     serviceType: String?,
     readingTypes: Boolean = false,
+    stage: com.stardust.modernmywe.portal.WorkStage = com.stardust.modernmywe.portal.WorkStage.Idle,
     onNumber: (String) -> Unit,
     onServiceType: (String) -> Unit,
     onPassword: (String) -> Unit,
@@ -199,6 +200,11 @@ fun LoginScreen(
             Box(Modifier.fillMaxWidth().height(28.dp), contentAlignment = Alignment.CenterEnd) {
                 Body(stringResource(R.string.forgot_password), 14f, c.blue, FontWeight.SemiBold)
             }
+        }
+
+        if (busy) {
+            Spacer(Modifier.height(14.dp))
+            Body(stageText(stage), 13f, c.sec, FontWeight.Medium, Modifier.padding(horizontal = 4.dp))
         }
 
         Spacer(Modifier.height(27.dp))

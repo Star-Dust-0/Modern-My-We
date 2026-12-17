@@ -169,6 +169,7 @@ private fun AppContent(launch: Launch, dark: Boolean) {
                     serviceTypes = s.serviceTypes,
                     serviceType = s.serviceType,
                     readingTypes = s.readingServiceTypes,
+                    stage = s.stage,
                     onNumber = { vm.onNumber(it) },
                     onServiceType = { vm.onServiceType(it) },
                     onPassword = { vm.onPassword(it) },

@@ -53,6 +53,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val bridge = PortalBridge()
     private val controller = PortalController(bridge)
 
+    init {
+        viewModelScope.launch {
+            controller.stage.collect { st -> _state.update { it.copy(stage = st) } }
+        }
+    }
+
     /** The background read of the page's service-type list for the number being typed. */
     private var typeWatch: Job? = null
 
@@ -231,8 +237,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             _state.update { it.copy(error = AppError(AppErrorKind.MissingCredentials)) }
             return
         }
+        // Mobiles are 11 digits, landlines 8 or 9; anything in that range is the portal's to judge.
         val digits = s.number.filter { it.isDigit() }
-        if (digits.length !in 10..11 || !(digits.startsWith("01") || digits.startsWith("1"))) {
+        if (digits.length !in 8..11) {
             _state.update { it.copy(error = AppError(AppErrorKind.InvalidNumber)) }
             return
         }
@@ -242,6 +249,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun signIn(creds: Creds, serviceType: String? = null) {
+        // The background read stops here: the sign-in drives the same page, and two hands on one
+        // form would fight over it.
+        typeWatch?.cancel()
+        typeWatch = null
         session = creds
         _state.update { it.copy(busy = true, error = null, captchaBytes = null, code = "") }
         viewModelScope.launch { applyResult(controller.signIn(creds.number, creds.password, serviceType)) }

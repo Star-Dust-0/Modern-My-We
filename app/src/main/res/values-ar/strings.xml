@@ -91,4 +91,8 @@
     <string name="note_save_unavailable">فتح القفل بالبصمة مقفول، فالدخول ماتحفظش.</string>
     <string name="note_save_failed">مش قادر أحفظ الدخول.</string>
     <string name="note_not_saved">ماتحفظش. تقدر تسجّل الدخول تاني المرة الجاية.</string>
+    <string name="stage_loading_page">بيحمّل صفحة my.te.eg…</string>
+    <string name="stage_reading_types">بيقرأ أنواع الخدمة من الموقع…</string>
+    <string name="stage_signing_in">بيسجّل الدخول…</string>
+    <string name="stage_waiting">مستني رد الموقع…</string>
 </resources>

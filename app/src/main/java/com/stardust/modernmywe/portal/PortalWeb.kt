@@ -3,6 +3,7 @@ package com.stardust.modernmywe.portal
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
+import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
@@ -14,6 +15,7 @@ import androidx.webkit.WebViewFeature
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.io.ByteArrayInputStream
+import java.net.URI
 
 /** One response the portal's own page received. The body is kept in memory only. */
 data class Captured(val method: String, val url: String, val status: Int, val body: String, val atMillis: Long, val requestBody: String = "")
@@ -35,7 +37,7 @@ class PortalBridge {
     fun clear() { _responses.value = emptyList() }
 
     private val _failed = MutableStateFlow(false)
-    /** True when the last main-frame page load failed. */
+    /** True when the last main-frame page load failed, so the app can offer a retry instead of waiting. */
     val failed: StateFlow<Boolean> = _failed
     fun setFailed(v: Boolean) { _failed.value = v }
 
@@ -93,9 +95,20 @@ object PortalHooks {
 })();
 """.trimIndent()
 
+    /**
+     * Only HTTPS URLs on the portal's own hosts are allowed. Anything else - plain HTTP, a
+     * malformed URL, a look-alike host such as `my.te.eg.example.com`, a host reached through
+     * embedded credentials or a non-default port - is refused, so no cookie can ever be attached
+     * to a request the portal did not make itself.
+     */
     fun isAllowed(url: String?): Boolean {
-        val host = try { android.net.Uri.parse(url).host } catch (e: Exception) { null }
-        return host != null && (host in ALLOWED_HOSTS)
+        if (url.isNullOrBlank()) return false
+        val uri: URI = try { URI(url) } catch (e: Exception) { return false }
+        if (!"https".equals(uri.scheme, ignoreCase = true)) return false
+        if (uri.userInfo != null) return false
+        if (uri.port != -1 && uri.port != 443) return false
+        val host = uri.host ?: return false
+        return host.lowercase() in ALLOWED_HOSTS
     }
 
     /** The verification picture is the one thing the app takes off the page and draws itself. */
@@ -114,8 +127,13 @@ object PortalHooks {
         wv.settings.userAgentString = USER_AGENT
         wv.settings.allowFileAccess = false
         wv.settings.allowContentAccess = false
+        wv.settings.allowFileAccessFromFileURLs = false
+        wv.settings.allowUniversalAccessFromFileURLs = false
+        wv.settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
         CookieManager.getInstance().setAcceptCookie(true)
-        CookieManager.getInstance().setAcceptThirdPartyCookies(wv, true)
+        // The portal signs in on its own origin only; a third-party cookie would follow the page
+        // onto a host this app does not control, so it stays off.
+        CookieManager.getInstance().setAcceptThirdPartyCookies(wv, false)
         wv.addJavascriptInterface(bridge, PortalBridge.NAME)
         val docStart = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
         if (docStart) WebViewCompat.addDocumentStartJavaScript(wv, SCRIPT, setOf(ORIGIN))
@@ -125,6 +143,9 @@ object PortalHooks {
 
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                 val url = request.url.toString()
+                // The allowlist is checked first: only a URL on the portal's own HTTPS hosts may be
+                // fetched here, so the session cookie is never sent anywhere else.
+                if (!isAllowed(url)) return null
                 if (!isCaptchaImage(url)) return null
                 return try {
                     val conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
@@ -149,12 +170,29 @@ object PortalHooks {
                 if (request.isForMainFrame) bridge.setFailed(true)
             }
 
+            override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, errorResponse: WebResourceResponse) {
+                // A main-frame 4xx/5xx arrives as a finished page, not as a network error, so the
+                // app has to be told here or it would wait for data that is never coming.
+                if (request.isForMainFrame) bridge.setFailed(true)
+            }
+
             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
                 bridge.setFailed(false)
                 if (!docStart && isAllowed(url)) view.evaluateJavascript(SCRIPT, null)
             }
         }
         return wv
+    }
+
+    /** Releases the page, the bridge and the native view. Called when the app leaves composition. */
+    fun dispose(web: WebView?) {
+        if (web == null) return
+        try { web.stopLoading() } catch (t: Throwable) { }
+        try { web.loadUrl("about:blank") } catch (t: Throwable) { }
+        try { web.removeJavascriptInterface(PortalBridge.NAME) } catch (t: Throwable) { }
+        try { (web.parent as? ViewGroup)?.removeView(web) } catch (t: Throwable) { }
+        try { web.removeAllViews() } catch (t: Throwable) { }
+        try { web.destroy() } catch (t: Throwable) { }
     }
 }
 

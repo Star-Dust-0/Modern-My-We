@@ -1,7 +1,20 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
+
+// Release signing is read from the environment (CI secrets) or from an untracked local.properties.
+// Nothing secret is written here, and a machine without them still builds an unsigned release.
+val signingProps = Properties().apply {
+    val f = rootProject.file("local.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+
+fun secret(name: String): String? =
+    System.getenv(name)?.takeIf { it.isNotBlank() }
+        ?: signingProps.getProperty(name)?.takeIf { it.isNotBlank() }
 
 android {
     namespace = "com.stardust.modernmywe"
@@ -15,8 +28,28 @@ android {
         versionName = "0.1.0"
     }
 
+    signingConfigs {
+        val store = secret("MMW_KEYSTORE_FILE")
+        if (store != null) {
+            create("release") {
+                storeFile = rootProject.file(store)
+                storePassword = secret("MMW_KEYSTORE_PASSWORD")
+                keyAlias = secret("MMW_KEY_ALIAS")
+                keyPassword = secret("MMW_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.findByName("release")
+        }
+        debug {
+            // The demo data and the demo captcha generator live in src/debug only, so the debug
+            // build keeps the applicationId suffix-free while release ships none of it.
             isMinifyEnabled = false
         }
     }
@@ -30,6 +63,9 @@ android {
         buildConfig = true
     }
     composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }
+    testOptions {
+        unitTests.isIncludeAndroidResources = false
+    }
 }
 
 dependencies {
@@ -46,4 +82,8 @@ dependencies {
     implementation("androidx.webkit:webkit:1.11.0")
     implementation("androidx.fragment:fragment-ktx:1.8.2")
     implementation("androidx.biometric:biometric:1.1.0")
+
+    testImplementation("junit:junit:4.13.2")
+    // Android ships org.json, but a JVM unit test needs a real implementation of it.
+    testImplementation("org.json:json:20240303")
 }

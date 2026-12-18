@@ -308,7 +308,7 @@ class PortalController(private val bridge: PortalBridge) {
         val started = System.currentTimeMillis()
         var formSince = 0L
         while (System.currentTimeMillis() - started < SERVICE_WATCH_MS) {
-            val options = readServiceTypes()
+            val options = readServiceTypes(WATCH_FIND_MS)
             if (options.isNotEmpty()) {
                 Log.i(TAG, "watch: ${options.size} service types after ${System.currentTimeMillis() - started} ms")
                 onTypes(options)
@@ -322,7 +322,7 @@ class PortalController(private val bridge: PortalBridge) {
                 onTypes(emptyList())
                 return emptyList()
             }
-            delay(SERVICE_WATCH_STEP_MS)
+            delay(WATCH_STEP_MS)
         }
         Log.i(TAG, "watch: the page offered no service types in $SERVICE_WATCH_MS ms")
         return emptyList()
@@ -333,10 +333,10 @@ class PortalController(private val bridge: PortalBridge) {
      * and order. An empty list means the page did not ask - which is the normal case for a mobile
      * line, where the page shows no selector at all.
      */
-    private suspend fun readServiceTypes(): List<String> {
+    private suspend fun readServiceTypes(findMs: Long = SERVICE_FIND_MS): List<String> {
         // The page builds its form from the number, so its selector can arrive a moment after the
         // typing. One look straight after the number is what used to come back empty on a landline.
-        val present = waitFor(SERVICE_FIND_MS) {
+        val present = waitFor(findMs) {
             try { JSONObject(eval(LoginJs.SERVICE_FIND)).optBoolean("found") } catch (e: Exception) { false }
         }
         if (!present) return emptyList()
@@ -460,8 +460,12 @@ class PortalController(private val bridge: PortalBridge) {
         private const val SERVICE_WATCH_MS = 300_000L
         private const val SERVICE_WATCH_STEP_MS = 3_000L
 
+        /** Inside the watch the selector is polled, so one look does not need the long budget. */
+        private const val WATCH_FIND_MS = 3_000L
+        private const val WATCH_STEP_MS = 2_000L
+
         /** How long a settled form may show no service-type selector before the line is a mobile. */
-        private const val SERVICE_NO_TYPE_MS = 12_000L
+        private const val SERVICE_NO_TYPE_MS = 8_000L
 
         /** How long the app waits for the page's own verification picture. */
         private const val CAPTCHA_WAIT_MS = 12_000L

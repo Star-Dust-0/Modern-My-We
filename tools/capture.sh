@@ -57,48 +57,54 @@ adb exec-out screencap -p > shots/login_ar_sheet.png
 # Live checks against the real portal over a slow mobile link, on the app's own screens
 adb emu network speed hsdpa || true
 adb emu network delay umts || true
-# A fresh start, so the portal really has to load over the slow link
+
+# A mobile line has no service-type selector: the card must clear instead of reading forever
 adb shell am force-stop com.stardust.modernmywe
-sleep 3
+sleep 2
 adb shell am start -n com.stardust.modernmywe/.MainActivity
 sleep 6
-adb shell pidof com.stardust.modernmywe > shots/live_pid.txt || true
+adb shell input tap 540 661
+sleep 2
+adb shell input text "01500000000"
+adb shell input keyevent 4
+sleep 6
+adb exec-out screencap -p > shots/live_mobile_1_reading.png
+sleep 22
+adb exec-out screencap -p > shots/live_mobile_2_settled.png
+adb shell input tap 540 975
+sleep 2
+adb shell input text "Test1234"
+adb shell input keyevent 4
+sleep 3
+adb exec-out screencap -p > shots/live_mobile_3_password.png
+
+# A landline: the page asks for its own verification picture, which must render in the card
+adb shell am force-stop com.stardust.modernmywe
+sleep 2
+adb shell am start -n com.stardust.modernmywe/.MainActivity
+sleep 6
 adb shell input tap 540 661
 sleep 2
 adb shell input text "034594574"
 adb shell input keyevent 4
-sleep 14
-adb exec-out screencap -p > shots/live_1a_reading.png
-sleep 30
-adb exec-out screencap -p > shots/live_1b_types.png
-sleep 30
-adb exec-out screencap -p > shots/live_1_types.png
-# Sign in with the password empty: the app's own error, still on the app's screen
-adb shell input tap 540 1867
-sleep 8
-adb exec-out screencap -p > shots/live_2_nopass.png
-# Choose the service type the page offered, so the sign-in can reach the portal at all
+sleep 20
+adb exec-out screencap -p > shots/live_captcha_0_types.png
 adb shell input tap 540 1036
 sleep 3
-adb exec-out screencap -p > shots/live_2b_sheet.png
 adb shell input tap 540 1808
 sleep 3
-adb exec-out screencap -p > shots/live_2c_chosen.png
-# A wrong password: the portal's own message, still on the app's screen
 adb shell input tap 540 1382
 sleep 2
-adb shell input text "Wrong1234"
-sleep 2
+adb shell input text "Test1234"
 adb shell input keyevent 4
 sleep 3
-adb shell input tap 540 1911
-sleep 8
-adb exec-out screencap -p > shots/live_3a.png
-sleep 70
-adb exec-out screencap -p > shots/live_3_wrongpass.png
+adb shell input tap 540 1867
+sleep 45
+adb exec-out screencap -p > shots/live_captcha_1.png
+sleep 20
+adb exec-out screencap -p > shots/live_captcha_2.png
 adb shell logcat -d -s MMW:I | tail -40 > shots/live_log.txt || true
 adb shell logcat -d -b crash | tail -40 >> shots/live_log.txt || true
-adb shell pidof com.stardust.modernmywe >> shots/live_log.txt || true
 adb emu network speed full || true
 adb emu network delay none || true
 

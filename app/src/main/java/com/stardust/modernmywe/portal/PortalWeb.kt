@@ -126,9 +126,29 @@ object PortalHooks {
     /** The verification picture is the one thing the app takes off the page and draws itself. */
     private fun isCaptchaImage(url: String): Boolean {
         val u = url.lowercase()
-        if (!(u.contains("captcha") || u.contains("verifycode") || u.contains("imgcode"))) return false
+        if (u.startsWith("data:") || u.startsWith("blob:")) return false
         if (u.endsWith(".js") || u.endsWith(".css")) return false
-        return u.contains("captcha") || u.contains("image") || u.contains(".png") || u.contains(".jpg") || u.contains(".gif")
+        // The portal's own picture endpoint is a service path, not a .png: the word in the URL is
+        // what identifies it, and the response's own content type decides whether it is a picture.
+        return u.contains("captcha") || u.contains("verifycode") || u.contains("imgcode") || u.contains("kaptcha")
+    }
+
+    /**
+     * Fetches the page's own picture with the page's own cookies, for the case where the WebView
+     * gets it in a way the app cannot see (a blob, or a request that never reaches the interceptor).
+     */
+    fun fetchImage(url: String): ByteArray? = try {
+        val conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+        CookieManager.getInstance().getCookie(url)?.let { conn.setRequestProperty("Cookie", it) }
+        conn.setRequestProperty("User-Agent", USER_AGENT)
+        conn.setRequestProperty("Referer", HOME)
+        conn.connectTimeout = 8000
+        conn.readTimeout = 8000
+        val type = conn.contentType?.lowercase().orEmpty()
+        val bytes = conn.inputStream.use { it.readBytes() }
+        if (conn.responseCode == 200 && type.startsWith("image") && bytes.isNotEmpty()) bytes else null
+    } catch (e: Exception) {
+        null
     }
 
     @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface", "RequiresFeature")

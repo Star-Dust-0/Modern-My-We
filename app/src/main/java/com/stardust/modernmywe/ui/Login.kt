@@ -155,16 +155,11 @@ fun LoginScreen(
                     ) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Icon(
-                                painterResource(Oui.eyes),
+                                painterResource(if (passwordVisible) Oui.passwordHide else Oui.passwordShow),
                                 contentDescription = null,
                                 tint = c.ter,
                                 modifier = Modifier.size(24.dp),
                             )
-                            if (passwordVisible) {
-                                Canvas(Modifier.size(24.dp)) {
-                                    drawLine(c.ter, Offset(u(8f), u(64f)), Offset(u(64f), u(8f)), strokeWidth = u(3f))
-                                }
-                            }
                         }
                     }
                 },
@@ -178,7 +173,17 @@ fun LoginScreen(
                     CaptchaImage(captcha, Modifier.weight(1f))
                     Spacer(Modifier.width(8.dp))
                     Clickable(onClick = onRefresh) {
-                        Box(Modifier.padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+                        Row(
+                            Modifier.padding(horizontal = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                painterResource(Oui.refresh),
+                                contentDescription = null,
+                                tint = c.blue,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(Modifier.width(4.dp))
                             Body(stringResource(R.string.new_code), 13f, c.blue, FontWeight.SemiBold)
                         }
                     }

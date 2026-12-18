@@ -132,6 +132,7 @@ class PortalController(private val bridge: PortalBridge) {
     /** The verification picture: the page's own image, taken either from its data URL or its bytes. */
     private fun captchaBytes(state: JSONObject?): ByteArray? {
         val dataUrl = state?.optString("img").orEmpty()
+        android.util.Log.i("MMW", "captcha: img=${dataUrl.take(24)} url=${state?.optString("imgUrl").orEmpty().take(90)} bridge=${bridge.captcha.value?.size ?: 0}")
         if (dataUrl.startsWith("data:image")) {
             val comma = dataUrl.indexOf(',')
             if (comma > 0) {

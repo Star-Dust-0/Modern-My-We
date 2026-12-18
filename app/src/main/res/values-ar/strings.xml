@@ -6,6 +6,7 @@
     <string name="section_line">الخط</string>
     <string name="section_password">كلمة السر</string>
     <string name="section_service_type">نوع الخدمة</string>
+    <string name="reading_service_types">بيقرأ أنواع الخدمة من الموقع…</string>
     <string name="service_type_hint">اختار الخدمة اللي الرقم عليها</string>
     <string name="err_choose_type">اختار نوع الخدمة اللي الخط عليها.</string>
     <string name="section_verification">التحقق</string>
@@ -14,6 +15,7 @@
     <string name="code_hint">اكتب الحروف اللي في الصورة</string>
     <string name="new_code">كود جديد</string>
     <string name="sign_in">تسجيل الدخول</string>
+    <string name="forgot_password">نسيت كلمة السر؟</string>
     <string name="signing_in">بيسجّل الدخول…</string>
     <string name="unlock">افتح</string>
     <string name="unlocking">بيفتح…</string>
@@ -23,7 +25,7 @@
     <string name="sign_in_with_password">سجّل بكلمة السر بدل البصمة</string>
     <string name="clear_saved_data">امسح البيانات المحفوظة</string>
     <string name="open_site">افتح my.te.eg</string>
-    <string name="privacy_note">كلمة السر متخزنة مشفّرة على الموبايل، وبتتفتح بالبصمة بس، ومش بتتسجّل ولا بتتصدّر.</string>
+    <string name="privacy_note">كلمة السر بتتخزن مشفّرة على الموبايل، بتتفتح ببصمتك، ومش بتتسجل ولا بتتصدّر.</string>
     <string name="image_not_loaded">الصورة مجابتش</string>
     <string name="verification_image">صورة التحقق</string>
     <string name="show_password">إظهار كلمة السر</string>
@@ -80,6 +82,8 @@
     <string name="err_slow">my.te.eg بياخد وقت طويل. حاول تاني بعد دقيقة.</string>
     <string name="err_code">الكود مش مقبول.</string>
     <string name="err_missing">اكتب رقم الخدمة وكلمة السر.</string>
+    <string name="err_wrong_credentials">رقم الخدمة أو كلمة السر غلط. راجعهم وحاول تاني.</string>
+    <string name="err_refused">my.te.eg رفض تسجيل الدخول. حاول تاني بعد شوية.</string>
     <string name="err_rejected">الدخول فشل. راجع رقم الخدمة وكلمة السر.</string>
     <string name="err_portal_changed">صفحة الدخول اتغيّرت، فالتطبيق فتح my.te.eg نفسه.</string>
     <string name="err_fingerprints">البصمات اتغيّرت، فالدخول المحفوظ اتمسح. سجّل الدخول تاني.</string>
@@ -89,4 +93,8 @@
     <string name="note_save_unavailable">فتح القفل بالبصمة مقفول، فالدخول ماتحفظش.</string>
     <string name="note_save_failed">مش قادر أحفظ الدخول.</string>
     <string name="note_not_saved">ماتحفظش. تقدر تسجّل الدخول تاني المرة الجاية.</string>
+    <string name="stage_loading_page">بيحمّل صفحة my.te.eg…</string>
+    <string name="stage_reading_types">بيقرأ أنواع الخدمة من الموقع…</string>
+    <string name="stage_signing_in">بيسجّل الدخول…</string>
+    <string name="stage_waiting">مستني رد الموقع…</string>
 </resources>

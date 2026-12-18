@@ -6,6 +6,7 @@ import com.stardust.modernmywe.data.LineData
 interface DemoSource {
     fun line(): LineData
     fun captcha(): ByteArray
+    fun serviceTypes(): List<String>
 }
 
 /**
@@ -27,4 +28,6 @@ object Demos {
     fun line(): LineData? = impl?.line()
 
     fun captcha(): ByteArray? = impl?.captcha()
+
+    fun serviceTypes(): List<String> = impl?.serviceTypes() ?: emptyList()
 }

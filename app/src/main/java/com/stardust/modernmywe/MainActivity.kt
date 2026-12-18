@@ -20,6 +20,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         val launch = Launch(
             demo = debug && intent.getBooleanExtra("demo", false),
             screen = if (debug) intent.getStringExtra("screen").orEmpty() else "",
+            number = if (debug) intent.getStringExtra("number").orEmpty() else "",
         )
         setContent { WeTheme { App(launch) } }
     }

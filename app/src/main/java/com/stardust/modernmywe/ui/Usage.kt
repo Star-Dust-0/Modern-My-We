@@ -1,6 +1,5 @@
 package com.stardust.modernmywe.ui
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,6 +11,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material.Icon
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -43,7 +44,12 @@ fun UsageScreen(d: LineData, onBack: () -> Unit) {
                     .semantics { contentDescription = backLabel },
             ) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Canvas(Modifier.size(24.dp).mirrorInRtl()) { iconBack(36f, 36f, c.ink) }
+                    Icon(
+                        painterResource(Oui.back),
+                        contentDescription = null,
+                        tint = c.ink,
+                        modifier = Modifier.size(24.dp).mirrorInRtl(),
+                    )
                 }
             }
             Spacer(Modifier.size(4.dp))

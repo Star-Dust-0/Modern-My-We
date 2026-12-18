@@ -1,9 +1,11 @@
 package com.stardust.modernmywe.portal
 
 import android.webkit.CookieManager
+import android.util.Log
 import android.webkit.WebView
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
@@ -20,6 +22,14 @@ enum class PortalError {
     CodeNotAccepted,
     MissingCredentials,
     PortalChanged,
+
+    /** The portal turned the sign-in down with a code it uses for a wrong number or password. */
+    WrongCredentials,
+
+    /** The portal turned the sign-in down for a reason the app cannot name. */
+    Refused,
+
+    /** The portal turned the sign-in down and showed its own sentence on the page. */
     Rejected,
 }
 
@@ -52,6 +62,13 @@ sealed class PortalResult {
  * event and every captured response, and each wait carries one cancellable timeout.
  */
 class PortalController(private val bridge: PortalBridge) {
+
+    private val _stage = MutableStateFlow(WorkStage.Idle)
+
+    /** What the sign-in is doing right now, so the app can say it instead of looking stuck. */
+    val stage: StateFlow<WorkStage> = _stage
+
+    private fun stage(s: WorkStage) { _stage.value = s }
     private var web: WebView? = null
     private val attached = MutableStateFlow(false)
 
@@ -86,8 +103,15 @@ class PortalController(private val bridge: PortalBridge) {
 
     private suspend fun probe(): JSONObject? = try { JSONObject(eval(LoginJs.PROBE)) } catch (e: Exception) { null }
 
-    /** The portal's own answer to a sign-in attempt, read from the request the page sent itself. */
-    private fun loginError(items: List<Captured>): String? {
+    /** What the portal said when it turned a sign-in down. */
+    private data class Refusal(val kind: PortalError, val text: String? = null)
+
+    /**
+     * The portal's own answer to a sign-in attempt, read from the request the page sent itself.
+     * Its codes are machine numbers; the screen only ever shows a sentence, so the code is kept in
+     * the log and what travels on is the kind of refusal.
+     */
+    private fun loginError(items: List<Captured>): Refusal? {
         val last = items.lastOrNull { it.requestBody.contains("acctId") } ?: return null
         return try {
             val root = JSONObject(last.body)
@@ -99,7 +123,17 @@ class PortalController(private val bridge: PortalBridge) {
             // failure is only reported here when it is a real failure; the page's words are read by
             // the probe and win over this line.
             val failed = (no.isNotEmpty() && no != "0") || (ret.isNotEmpty() && ret != "0" && ret != "9999")
-            if (failed) msg.ifBlank { "Sign in failed ($no)" } else null
+            if (!failed) return null
+            android.util.Log.i("MMW", "portal refused the sign-in: errorNo=$no retCode=$ret")
+            when {
+                // The portal's own sentence is the best thing to show when it sent one.
+                msg.isNotBlank() -> Refusal(PortalError.Rejected, msg)
+                // Codes in the portal's sign-in family mean the number or the password is wrong.
+                // Only one of them has been seen in full (60301023110815001), so the family is
+                // matched by its leading digits and everything else falls to the general sentence.
+                no.startsWith("6030102311") -> Refusal(PortalError.WrongCredentials)
+                else -> Refusal(PortalError.Refused)
+            }
         } catch (e: Exception) {
             null
         }
@@ -109,9 +143,22 @@ class PortalController(private val bridge: PortalBridge) {
     private fun submitted(items: List<Captured>): Boolean =
         items.any { it.url.contains("userAuthenticate") || it.url.contains("/auth/login") }
 
+    /** The verification picture, waiting a moment for the page to put it up. */
+    private suspend fun awaitCaptcha(state: JSONObject?): ByteArray? {
+        var bytes = captchaBytes(state)
+        if (bytes != null) return bytes
+        waitFor(CAPTCHA_WAIT_MS) {
+            bytes = captchaBytes(probe())
+            bytes != null
+        }
+        if (bytes == null) android.util.Log.i("MMW", "captcha: nothing to draw after ${CAPTCHA_WAIT_MS} ms")
+        return bytes
+    }
+
     /** The verification picture: the page's own image, taken either from its data URL or its bytes. */
     private fun captchaBytes(state: JSONObject?): ByteArray? {
         val dataUrl = state?.optString("img").orEmpty()
+        android.util.Log.i("MMW", "captcha: img=${dataUrl.take(24)} url=${state?.optString("imgUrl").orEmpty().take(90)} bridge=${bridge.captcha.value?.size ?: 0}")
         if (dataUrl.startsWith("data:image")) {
             val comma = dataUrl.indexOf(',')
             if (comma > 0) {
@@ -122,7 +169,11 @@ class PortalController(private val bridge: PortalBridge) {
                 }
             }
         }
-        return bridge.captcha.value
+        bridge.captcha.value?.let { return it }
+        // Last resort: fetch the page's own picture URL with the page's own cookies.
+        val url = state?.optString("imgUrl").orEmpty()
+        if (url.startsWith("https://")) return PortalHooks.fetchImage(url)
+        return null
     }
 
     /**
@@ -149,57 +200,159 @@ class PortalController(private val bridge: PortalBridge) {
         bridge.clear()
         bridge.clearCaptcha()
         bridge.setFailed(false)
-        w.loadUrl(PortalHooks.HOME)
+
+        // 1. The portal's own form. "Still loading" is not "the portal changed": the page is a large
+        //    app on a phone connection, so this waits on the page's own signals with a real budget,
+        //    and it only calls the portal changed once the form is there without the field we fill.
+        if (!formReady()) {
+            stage(WorkStage.LoadingPage)
+            w.loadUrl(PortalHooks.HOME)
+            awaitForm(FORM_WAIT_MS)
+        }
+        if (hasData()) {
+            stage(WorkStage.Idle)
+            return PortalResult.Ready
+        }
+        if (!formReady()) {
+            stage(WorkStage.Idle)
+            return PortalResult.Failed(if (bridge.failed.value) PortalError.Offline else PortalError.Slow)
+        }
+        if (number.isBlank() || password.isBlank()) {
+            stage(WorkStage.Idle)
+            return PortalResult.Failed(PortalError.MissingCredentials)
+        }
+
         val out = withTimeoutOrNull(ATTEMPT_MS) {
-            val settled = waitFor(STEP_MS) {
-                hasData() || bridge.failed.value || (probe()?.optBoolean("inputs") == true)
-            }
-            if (hasData()) return@withTimeoutOrNull PortalResult.Ready
-            if (bridge.failed.value) return@withTimeoutOrNull PortalResult.Failed(PortalError.Offline)
-            if (!settled) return@withTimeoutOrNull PortalResult.Failed(PortalError.NoAnswer)
-            if (number.isBlank() || password.isBlank()) return@withTimeoutOrNull PortalResult.Failed(PortalError.MissingCredentials)
-
-            // 1. The number, on its own. The page decides from it whether it also needs the service
+            // 2. The number, on its own. The page decides from it whether it also needs the service
             //    type, so the number has to be in the field before that question is asked.
+            stage(WorkStage.SigningIn)
             val typed = try { JSONObject(eval(LoginJs.setNumber(number))) } catch (e: Exception) { null }
-            if (typed != null && !typed.optBoolean("form")) return@withTimeoutOrNull PortalResult.Failed(PortalError.PortalChanged)
+            if (typed == null) return@withTimeoutOrNull PortalResult.Failed(PortalError.Slow)
+            if (!typed.optBoolean("form")) {
+                // A page that is gone is not a changed portal: only a form this app cannot fill is.
+                val shape = try { JSONObject(eval(LoginJs.FORM)) } catch (e: Exception) { null }
+                val otherForm = shape?.let { it.optBoolean("password") || it.optBoolean("button") } == true
+                return@withTimeoutOrNull PortalResult.Failed(
+                    when {
+                        bridge.failed.value -> PortalError.Offline
+                        otherForm -> PortalError.PortalChanged
+                        else -> PortalError.Slow
+                    },
+                )
+            }
 
-            // 2. The service type, when the page offers one. Its own list is read, never guessed;
+            // 3. The service type, when the page offers one. Its own list is read, never guessed;
             //    without a choice the user is asked, and the same call comes back with it.
             val offered = readServiceTypes()
             if (offered.isNotEmpty()) {
-                if (serviceType == null) return@withTimeoutOrNull PortalResult.NeedsServiceType(offered)
+                if (serviceType == null) {
+                    stage(WorkStage.Idle)
+                    return@withTimeoutOrNull PortalResult.NeedsServiceType(offered)
+                }
                 eval(LoginJs.serviceChoose(serviceType))
                 delay(SETTLE_MS)
             }
 
-            // 3. The password, then the page's own button once the page has taken both values.
+            // 4. The password, then the page's own button once the page has taken both values.
+            stage(WorkStage.SigningIn)
             eval(LoginJs.setPassword(password))
-            if (!press()) return@withTimeoutOrNull PortalResult.Failed(PortalError.PortalChanged)
+            when (press(FORM_WAIT_MS)) {
+                Press.NoButton -> {
+                    // Same rule: no button at all on a page that still has the form is a changed
+                    // portal; no button because the page died is a slow or dropped connection.
+                    val shape = try { JSONObject(eval(LoginJs.FORM)) } catch (e: Exception) { null }
+                    val otherForm = shape?.let { it.optBoolean("form") || it.optBoolean("password") } == true
+                    return@withTimeoutOrNull PortalResult.Failed(
+                        when {
+                            bridge.failed.value -> PortalError.Offline
+                            otherForm -> PortalError.PortalChanged
+                            else -> PortalError.Slow
+                        },
+                    )
+                }
+                Press.NotEnabled -> return@withTimeoutOrNull PortalResult.Failed(PortalError.Slow)
+                Press.Pressed -> Unit
+            }
+            stage(WorkStage.WaitingForPortal)
             val sent = waitFor(SUBMIT_WAIT_MS) {
                 hasData() || bridge.failed.value || submitted(bridge.responses.value)
             }
             // A press the page swallowed leaves nothing on the wire; one more press is cheap and
             // is what a person would do, instead of sitting out the whole window.
-            if (!sent && !hasData() && !bridge.failed.value) press()
+            if (!sent && !hasData() && !bridge.failed.value) press(BUTTON_MS)
             awaitSignInResult()
         }
+        stage(WorkStage.Idle)
         return out ?: PortalResult.Failed(PortalError.Slow)
     }
+
+    private enum class Press { Pressed, NoButton, NotEnabled }
 
     /**
      * Presses the page's own Login button. The button stays disabled until the page has re-rendered
      * with the typed values, and a click on a disabled button is swallowed without a trace, so this
-     * waits for it to become pressable and reports whether the press actually landed.
+     * waits for it to become pressable and says what it found: a button that never comes up on a
+     * slow page is a slow page, not a changed portal.
      */
-    private suspend fun press(): Boolean {
-        val ready = waitFor(BUTTON_MS) {
+    private suspend fun press(ms: Long): Press {
+        var seen = false
+        val ready = waitFor(ms) {
             val state = try { JSONObject(eval(LoginJs.BUTTON)) } catch (e: Exception) { null }
+            if (state?.optBoolean("btn") == true) seen = true
             state?.optBoolean("enabled") == true
         }
-        if (!ready) return false
+        if (!ready) return if (seen) Press.NotEnabled else Press.NoButton
         val pressed = try { JSONObject(eval(LoginJs.PRESS)) } catch (e: Exception) { null }
-        return pressed?.optBoolean("pressed") == true
+        return if (pressed?.optBoolean("pressed") == true) Press.Pressed else Press.NotEnabled
+    }
+
+    /** Waits for the page's own form, on the page's own load signals. */
+    private suspend fun awaitForm(ms: Long): Boolean = waitFor(ms) { formReady() || hasData() }
+
+    /** Whether the portal's own form is on the page right now. */
+    private suspend fun formReady(): Boolean =
+        try { JSONObject(eval(LoginJs.FORM)).optBoolean("form") } catch (e: Exception) { false }
+
+    /**
+     * Types the number into the portal's own page and reports the service types it offers, as soon
+     * as it offers them. The page is a large app on a phone connection, so this keeps listening
+     * instead of deciding after one look, and it loads the page itself when it is not up yet.
+     */
+    suspend fun watchServiceTypes(number: String, onTypes: (List<String>) -> Unit): List<String> {
+        val w = awaitPage(PAGE_MS) ?: return emptyList()
+        if (!formReady()) {
+            w.loadUrl(PortalHooks.HOME)
+            if (!waitFor(STEP_MS) { formReady() }) {
+                Log.i(TAG, "watch: the form never appeared")
+                return emptyList()
+            }
+        }
+        val typed = try { JSONObject(eval(LoginJs.setNumber(number))) } catch (e: Exception) { null }
+        if (typed?.optBoolean("form") != true) {
+            Log.i(TAG, "watch: no service-number input on the page")
+            return emptyList()
+        }
+        val started = System.currentTimeMillis()
+        var formSince = 0L
+        while (System.currentTimeMillis() - started < SERVICE_WATCH_MS) {
+            val options = readServiceTypes(WATCH_FIND_MS)
+            if (options.isNotEmpty()) {
+                Log.i(TAG, "watch: ${options.size} service types after ${System.currentTimeMillis() - started} ms")
+                onTypes(options)
+                return options
+            }
+            if (formSince == 0L && formReady()) formSince = System.currentTimeMillis()
+            // A mobile line never gets a selector. Once the form has been up for a while without
+            // one, this is answered - not still reading - so the card clears and he can sign in.
+            if (formSince > 0 && System.currentTimeMillis() - formSince > SERVICE_NO_TYPE_MS) {
+                Log.i(TAG, "watch: this line has no service type")
+                onTypes(emptyList())
+                return emptyList()
+            }
+            delay(WATCH_STEP_MS)
+        }
+        Log.i(TAG, "watch: the page offered no service types in $SERVICE_WATCH_MS ms")
+        return emptyList()
     }
 
     /**
@@ -207,7 +360,23 @@ class PortalController(private val bridge: PortalBridge) {
      * and order. An empty list means the page did not ask - which is the normal case for a mobile
      * line, where the page shows no selector at all.
      */
-    private suspend fun readServiceTypes(): List<String> {
+    private suspend fun readServiceTypes(findMs: Long = SERVICE_FIND_MS): List<String> {
+        // The page builds its form from the number, so its selector can arrive a moment after the
+        // typing. One look straight after the number is what used to come back empty on a landline.
+        val present = waitFor(findMs) {
+            try { JSONObject(eval(LoginJs.SERVICE_FIND)).optBoolean("found") } catch (e: Exception) { false }
+        }
+        if (!present) return emptyList()
+        var options = openAndReadServiceTypes()
+        if (options.isEmpty()) {
+            // A list that closed between the press and the read is opened once more.
+            options = openAndReadServiceTypes()
+        }
+        return options
+    }
+
+    /** Opens the page's selector and reads the choices in its own words and order. */
+    private suspend fun openAndReadServiceTypes(): List<String> {
         val opened = try { JSONObject(eval(LoginJs.SERVICE_OPEN)) } catch (e: Exception) { null }
         if (opened?.optBoolean("found") != true) return emptyList()
         var options: List<String> = emptyList()
@@ -226,24 +395,29 @@ class PortalController(private val bridge: PortalBridge) {
     /** Watches the page after the form was sent: data, an error line, or the picture's dialog. */
     private suspend fun awaitSignInResult(): PortalResult {
         var image: ByteArray? = null
-        var failure: String? = null
+        var failure: PortalError? = null
+        var failureText: String? = null
         val settled = waitFor(SUBMIT_MS) {
             if (hasData()) return@waitFor true
             if (bridge.failed.value) return@waitFor true
-            loginError(bridge.responses.value)?.let { failure = it; return@waitFor true }
+            loginError(bridge.responses.value)?.let {
+                failure = it.kind; failureText = it.text; return@waitFor true
+            }
             val state = probe() ?: return@waitFor false
             if (state.optBoolean("modal")) {
-                val bytes = captchaBytes(state)
+                val bytes = awaitCaptcha(state)
                 if (bytes != null) { image = bytes; return@waitFor true }
             }
             val shown = state.optString("err")
-            if (shown.isNotBlank()) { failure = shown; return@waitFor true }
+            if (shown.isNotBlank()) {
+                failure = PortalError.Rejected; failureText = shown; return@waitFor true
+            }
             false
         }
         if (hasData()) return PortalResult.Ready
         if (bridge.failed.value) return PortalResult.Failed(PortalError.Offline)
         image?.let { return PortalResult.NeedsCaptcha(it) }
-        failure?.let { return PortalResult.Failed(PortalError.Rejected, it) }
+        failure?.let { return PortalResult.Failed(it, failureText) }
         return PortalResult.Failed(if (settled) PortalError.CodeNotAccepted else PortalError.Slow)
     }
 
@@ -266,7 +440,7 @@ class PortalController(private val bridge: PortalBridge) {
         eval(LoginJs.REFRESH)
         var image: ByteArray? = null
         waitFor(CAPTCHA_MS) {
-            image = captchaBytes(probe())
+            image = awaitCaptcha(probe())
             image != null
         }
         return image
@@ -277,7 +451,9 @@ class PortalController(private val bridge: PortalBridge) {
         val w = web ?: return false
         bridge.clear()
         bridge.setFailed(false)
-        w.loadUrl(PortalHooks.HOME)
+        // The page is loaded when the app starts and again while he types; reloading it here would
+        // throw away a page that is already showing the form.
+        if (!formReady()) w.loadUrl(PortalHooks.HOME)
         return waitFor(STEP_MS) { hasData() || bridge.failed.value } && hasData()
     }
 
@@ -308,8 +484,33 @@ class PortalController(private val bridge: PortalBridge) {
         private const val SUBMIT_MS = 40_000L
         private const val BUTTON_MS = 6_000L
         private const val SERVICE_MS = 3_000L
+
+        /** How long the page may take to render its service-type selector after the number. */
+        private const val SERVICE_FIND_MS = 8_000L
+
+        /** How long the app keeps listening for that selector on a slow phone connection. */
+        private const val SERVICE_WATCH_MS = 300_000L
+        private const val SERVICE_WATCH_STEP_MS = 3_000L
+
+        /** Inside the watch the selector is polled, so one look does not need the long budget. */
+        private const val WATCH_FIND_MS = 3_000L
+        private const val WATCH_STEP_MS = 2_000L
+
+        /** How long a settled form may show no service-type selector before the line is a mobile. */
+        private const val SERVICE_NO_TYPE_MS = 5_000L
+
+        /** How long the app waits for the page's own verification picture. */
+        private const val CAPTCHA_WAIT_MS = 12_000L
+
+        /** How long the page may take to put its own form up on a slow phone connection. */
+        private const val FORM_WAIT_MS = 90_000L
+
+        private const val TAG = "MMW"
         private const val SETTLE_MS = 900L
         private const val CAPTCHA_MS = 6_000L
         private const val TICK_FLOOR_MS = 2_000L
     }
 }
+
+/** What the sign-in is doing, in the user's terms. */
+enum class WorkStage { Idle, LoadingPage, ReadingTypes, SigningIn, WaitingForPortal }

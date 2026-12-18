@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -51,8 +52,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.material.Icon
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
@@ -60,10 +64,8 @@ import androidx.compose.ui.unit.sp
 import com.stardust.modernmywe.R
 
 /**
- * The app's own sign-in, in the same card language as the rest of the app.
- *
- * The verification card appears only when the portal itself asked for a code; its image is the
- * portal's own picture, drawn inside the card.
+ * The app's own sign-in, laid out to the approved design: one card per question, the portal's own
+ * service-type list in a sheet, the portal's own error line, and one full-width button.
  */
 @Composable
 fun LoginScreen(
@@ -76,6 +78,8 @@ fun LoginScreen(
     canClear: Boolean,
     serviceTypes: List<String>,
     serviceType: String?,
+    readingTypes: Boolean = false,
+    stage: com.stardust.modernmywe.portal.WorkStage = com.stardust.modernmywe.portal.WorkStage.Idle,
     onNumber: (String) -> Unit,
     onServiceType: (String) -> Unit,
     onPassword: (String) -> Unit,
@@ -84,12 +88,14 @@ fun LoginScreen(
     onSubmit: () -> Unit,
     onClear: () -> Unit,
     onOpenSite: () -> Unit,
+    onForgot: () -> Unit = onOpenSite,
 ) {
     val c = appColors()
     val errorMessage = errorText(error)
     val passwordFocus = remember { FocusRequester() }
     val codeFocus = remember { FocusRequester() }
     var passwordVisible by remember { mutableStateOf(false) }
+    var sheetOpen by remember { mutableStateOf(false) }
 
     Column(
         Modifier
@@ -98,16 +104,16 @@ fun LoginScreen(
             .navigationBarsPadding()
             .imePadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp),
+            .padding(horizontal = 19.dp),
     ) {
-        Column(Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 20.dp)) {
+        Column(Modifier.fillMaxWidth().padding(top = 40.dp, bottom = 18.dp)) {
             Body(stringResource(R.string.app_name), 27f, c.ink, FontWeight.Bold)
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(6.dp))
             Body(stringResource(R.string.sign_in_subtitle), 13f, c.sec)
         }
 
-        InfoCard(stringResource(R.string.section_line)) {
-            Field(
+        LoginCard(stringResource(R.string.section_line)) {
+            LoginField(
                 value = number,
                 placeholder = stringResource(R.string.service_number),
                 keyboard = KeyboardType.Phone,
@@ -117,19 +123,21 @@ fun LoginScreen(
                 onDone = onSubmit,
             )
         }
-        if (serviceTypes.isNotEmpty()) {
-            Spacer(Modifier.height(CardGap))
-            InfoCard(stringResource(R.string.section_service_type)) {
-                ServiceTypeField(
-                    options = serviceTypes,
+
+        if (serviceTypes.isNotEmpty() || readingTypes) {
+            Spacer(Modifier.height(LoginCardGap))
+            LoginCard(stringResource(R.string.section_service_type)) {
+                ServiceTypeSelector(
                     selected = serviceType,
-                    onSelect = onServiceType,
+                    reading = readingTypes && serviceTypes.isEmpty(),
+                    onOpen = { sheetOpen = true },
                 )
             }
         }
-        Spacer(Modifier.height(CardGap))
-        InfoCard(stringResource(R.string.section_password)) {
-            Field(
+
+        Spacer(Modifier.height(LoginCardGap))
+        LoginCard(stringResource(R.string.section_password)) {
+            LoginField(
                 value = password,
                 placeholder = stringResource(R.string.password_label),
                 keyboard = KeyboardType.Password,
@@ -143,34 +151,45 @@ fun LoginScreen(
                     val label = stringResource(if (passwordVisible) R.string.hide_password else R.string.show_password)
                     Clickable(
                         onClick = { passwordVisible = !passwordVisible },
-                        modifier = Modifier.size(48.dp).semantics { contentDescription = label },
+                        modifier = Modifier.size(40.dp).semantics { contentDescription = label },
                     ) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Canvas(Modifier.size(24.dp)) { iconEye(36f, 36f, c.ter) }
-                            if (passwordVisible) {
-                                Canvas(Modifier.size(24.dp)) {
-                                    drawLine(c.ter, Offset(u(8f), u(64f)), Offset(u(64f), u(8f)), strokeWidth = u(3f))
-                                }
-                            }
+                            Icon(
+                                painterResource(if (passwordVisible) Oui.passwordHide else Oui.passwordShow),
+                                contentDescription = null,
+                                tint = c.ter,
+                                modifier = Modifier.size(24.dp),
+                            )
                         }
                     }
                 },
             )
         }
+
         if (captcha != null) {
-            Spacer(Modifier.height(CardGap))
-            InfoCard(stringResource(R.string.section_verification)) {
+            Spacer(Modifier.height(LoginCardGap))
+            LoginCard(stringResource(R.string.section_verification)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     CaptchaImage(captcha, Modifier.weight(1f))
                     Spacer(Modifier.width(8.dp))
                     Clickable(onClick = onRefresh) {
-                        Box(Modifier.padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+                        Row(
+                            Modifier.padding(horizontal = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                painterResource(Oui.refresh),
+                                contentDescription = null,
+                                tint = c.blue,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(Modifier.width(4.dp))
                             Body(stringResource(R.string.new_code), 13f, c.blue, FontWeight.SemiBold)
                         }
                     }
                 }
                 Spacer(Modifier.height(12.dp))
-                Field(
+                LoginField(
                     value = code,
                     placeholder = stringResource(R.string.code_hint),
                     keyboard = KeyboardType.Text,
@@ -182,17 +201,32 @@ fun LoginScreen(
                 )
             }
         }
+
         if (errorMessage != null) {
             Spacer(Modifier.height(14.dp))
             Body(errorMessage, 13f, c.red, FontWeight.Medium, Modifier.padding(horizontal = 4.dp))
         }
-        Spacer(Modifier.height(22.dp))
+
+        Spacer(Modifier.height(20.dp))
+        Clickable(onClick = onForgot, modifier = Modifier.fillMaxWidth(), role = Role.Button) {
+            Box(Modifier.fillMaxWidth().height(28.dp), contentAlignment = Alignment.CenterEnd) {
+                Body(stringResource(R.string.forgot_password), 14f, c.blue, FontWeight.SemiBold)
+            }
+        }
+
+        if (busy) {
+            Spacer(Modifier.height(14.dp))
+            Body(stageText(stage), 13f, c.sec, FontWeight.Medium, Modifier.padding(horizontal = 4.dp))
+        }
+
+        Spacer(Modifier.height(27.dp))
         PrimaryButton(
             text = stringResource(if (busy) R.string.signing_in else R.string.sign_in),
             enabled = !busy,
             onClick = onSubmit,
         )
-        Spacer(Modifier.height(12.dp))
+
+        Spacer(Modifier.height(20.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Clickable(onClick = onOpenSite) {
                 Box(Modifier.padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
@@ -207,9 +241,225 @@ fun LoginScreen(
                 }
             }
         }
-        Spacer(Modifier.height(20.dp))
-        Body(stringResource(R.string.privacy_note), 11f, c.ter, modifier = Modifier.padding(horizontal = 4.dp))
+
+        Spacer(Modifier.height(29.dp))
+        Body(
+            stringResource(R.string.privacy_note),
+            12f,
+            c.ter,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+            align = TextAlign.Center,
+        )
         Spacer(Modifier.height(40.dp))
+    }
+
+    if (sheetOpen) {
+        ServiceSheet(
+            options = serviceTypes,
+            selected = serviceType,
+            onSelect = {
+                onServiceType(it)
+                sheetOpen = false
+            },
+            onDismiss = { sheetOpen = false },
+        )
+    }
+}
+
+/** The gap between the sign-in cards, as the approved render measures it. */
+private val LoginCardGap = 13.dp
+
+/** One question per card: the label sits in the card, the field is a rounded box inside it. */
+@Composable
+private fun LoginCard(title: String, content: @Composable ColumnScope.() -> Unit) {
+    val c = appColors()
+    val shape = RoundedCornerShape(22.dp)
+    Column(Modifier.fillMaxWidth().cardShadow(shape).background(c.card, shape).padding(16.dp)) {
+        Body(title, 13f, c.sec, FontWeight.Medium)
+        Spacer(Modifier.height(8.dp))
+        content()
+    }
+}
+
+/** A field in a card: the value at the start, an optional control at the end. */
+@Composable
+private fun LoginField(
+    value: String,
+    placeholder: String,
+    keyboard: KeyboardType,
+    imeAction: ImeAction,
+    onChange: (String) -> Unit,
+    onNext: () -> Unit = {},
+    onDone: () -> Unit = {},
+    secret: Boolean = false,
+    focusRequester: FocusRequester? = null,
+    textWeight: FontWeight = FontWeight.Medium,
+    background: Color? = null,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    val c = appColors()
+    val shape = RoundedCornerShape(15.dp)
+    val base = Modifier
+        .fillMaxWidth()
+        .height(49.dp)
+        .background(background ?: c.fieldBg, shape)
+        .then(if (background == null) Modifier.border(1.dp, c.fieldBorder, shape) else Modifier)
+    BasicTextField(
+        value = value,
+        onValueChange = onChange,
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = keyboard, imeAction = imeAction),
+        keyboardActions = KeyboardActions(onNext = { onNext() }, onDone = { onDone() }),
+        visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
+        textStyle = TextStyle(
+            fontSize = 17.sp,
+            color = c.ink,
+            fontWeight = textWeight,
+            platformStyle = PlatformTextStyle(includeFontPadding = false),
+        ),
+        cursorBrush = SolidColor(c.blue),
+        modifier = (if (focusRequester != null) base.focusRequester(focusRequester) else base),
+        decorationBox = { inner ->
+            Row(
+                Modifier.fillMaxSize().padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.weight(1f)) {
+                    if (value.isEmpty()) Body(placeholder, 16f, c.ter)
+                    inner()
+                }
+                trailing?.invoke()
+            }
+        },
+    )
+}
+
+/** The service-type field: the page's own answer once chosen, its chevron while it waits. */
+@Composable
+private fun ServiceTypeSelector(selected: String?, reading: Boolean, onOpen: () -> Unit) {
+    val c = appColors()
+    val shape = RoundedCornerShape(15.dp)
+    Clickable(
+        onClick = onOpen,
+        enabled = !reading,
+        modifier = Modifier.fillMaxWidth().clip(shape).background(c.blueSoft),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().height(49.dp).padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Body(
+                when {
+                    reading -> stringResource(R.string.reading_service_types)
+                    selected != null -> selected
+                    else -> stringResource(R.string.service_type_hint)
+                },
+                17f,
+                if (selected == null) c.sec else c.ink,
+                FontWeight.SemiBold,
+                Modifier.weight(1f),
+            )
+            if (!reading) {
+                Spacer(Modifier.width(12.dp))
+                Icon(
+                    painterResource(Oui.arrowDown),
+                    contentDescription = null,
+                    tint = c.sec,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The portal's own service-type list, in the app's sheet. Nothing is chosen for the user: a wrong
+ * type would sign in to the wrong service.
+ */
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+private fun ServiceSheet(
+    options: List<String>,
+    selected: String?,
+    onSelect: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val c = appColors()
+    Popup(
+        alignment = Alignment.BottomCenter,
+        onDismissRequest = onDismiss,
+        properties = PopupProperties(focusable = true, usePlatformDefaultWidth = false),
+    ) {
+        Box(Modifier.fillMaxSize()) {
+            Clickable(onClick = onDismiss, modifier = Modifier.fillMaxSize(), role = Role.Button) {
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)))
+            }
+            Column(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .background(c.barTrack, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                    .navigationBarsPadding()
+                    .padding(top = 10.dp, bottom = 12.dp),
+            ) {
+                Box(
+                    Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .size(width = 38.dp, height = 5.dp)
+                        .background(c.ter.copy(alpha = 0.42f), RoundedCornerShape(3.dp)),
+                )
+                Body(
+                    stringResource(R.string.section_service_type),
+                    17f,
+                    c.ink,
+                    FontWeight.SemiBold,
+                    Modifier.padding(start = 26.dp, end = 26.dp, top = 14.dp, bottom = 6.dp),
+                )
+                options.forEachIndexed { i, option ->
+                    if (i > 0) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 26.dp)
+                                .height(1.dp)
+                                .background(c.divider),
+                        )
+                    }
+                    Clickable(
+                        onClick = { onSelect(option) },
+                        role = Role.RadioButton,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 20.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(
+                                Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(c.blueSoft),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    painterResource(serviceIcon(option)),
+                                    contentDescription = null,
+                                    tint = c.blue,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                            Spacer(Modifier.width(14.dp))
+                            Body(option, 15f, c.ink, FontWeight.Medium, Modifier.weight(1f))
+                            if (option == selected) {
+                                Icon(
+                                    painterResource(Oui.checked),
+                                    contentDescription = null,
+                                    tint = c.blue,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -362,99 +612,11 @@ private fun Field(
     )
 }
 
-/**
- * The service type the portal asked for, in the app's own card.
- *
- * The options are the portal's own list, read from its page, so the app never guesses a service
- * name. Nothing is chosen for the user: a wrong type would send the sign-in to the wrong service.
- */
-@OptIn(ExperimentalComposeUiApi::class)
-@Composable
-private fun ServiceTypeField(options: List<String>, selected: String?, onSelect: (String) -> Unit) {
-    val c = appColors()
-    val shape = RoundedCornerShape(16.dp)
-    var open by remember { mutableStateOf(false) }
-    Clickable(onClick = { open = true }, role = Role.Button) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .background(if (open) c.blueSoft else c.fieldBg, shape)
-                .border(1.dp, if (open) c.blueSoft else c.fieldBorder, shape)
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Body(
-                selected ?: stringResource(R.string.service_type_hint),
-                15f,
-                if (selected == null) c.ter else c.ink,
-                FontWeight.Medium,
-                Modifier.weight(1f),
-            )
-            Canvas(Modifier.size(18.dp)) { iconChevron(27f, 27f, c.ter) }
-        }
-    }
-    if (!open) return
-    // One UI's own way of asking: the page dims and a sheet rises from the bottom with the choices
-    // the portal's page gave. The app draws it itself so the choice is a plain tap, not a web menu.
-    Popup(
-        alignment = Alignment.BottomCenter,
-        onDismissRequest = { open = false },
-        properties = PopupProperties(focusable = true, usePlatformDefaultWidth = false),
-    ) {
-        Box(Modifier.fillMaxSize()) {
-            Clickable(onClick = { open = false }, modifier = Modifier.fillMaxSize()) {
-                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)))
-            }
-            Column(
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .background(c.card, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-                    .navigationBarsPadding()
-                    .padding(top = 10.dp, bottom = 12.dp),
-            ) {
-                Box(
-                    Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .size(width = 38.dp, height = 5.dp)
-                        .background(c.dot, RoundedCornerShape(3.dp)),
-                )
-                Body(
-                    stringResource(R.string.section_service_type),
-                    13f,
-                    c.sec,
-                    FontWeight.SemiBold,
-                    Modifier.padding(start = 26.dp, end = 26.dp, top = 14.dp, bottom = 4.dp),
-                )
-                options.forEachIndexed { i, option ->
-                    if (i > 0) Box(Modifier.fillMaxWidth().padding(horizontal = 26.dp).height(1.dp).background(c.divider))
-                    Clickable(onClick = { onSelect(option); open = false }, role = Role.RadioButton) {
-                        Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 26.dp, vertical = 16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Body(
-                                option,
-                                16f,
-                                c.ink,
-                                if (option == selected) FontWeight.Bold else FontWeight.Normal,
-                                Modifier.weight(1f),
-                            )
-                            if (option == selected) {
-                                Body("\u2713", 16f, c.blue, FontWeight.Bold)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
 
 @Composable
 private fun PrimaryButton(text: String, enabled: Boolean, onClick: () -> Unit) {
     val c = appColors()
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(25.dp)
     Clickable(
         onClick = onClick,
         enabled = enabled,
@@ -462,10 +624,25 @@ private fun PrimaryButton(text: String, enabled: Boolean, onClick: () -> Unit) {
         modifier = Modifier.fillMaxWidth().clip(shape).background(if (enabled) c.blue else c.track),
     ) {
         Box(
-            Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 16.dp),
+            Modifier.fillMaxWidth().height(49.dp).padding(horizontal = 16.dp),
             contentAlignment = Alignment.Center,
         ) {
             Body(text, 16f, if (enabled) c.onBlue else c.ter, FontWeight.SemiBold)
         }
+    }
+}
+
+/**
+ * The glyph for one service-type option, taken from the One UI icon set and chosen from the
+ * option's own words: the portal's names are the input, in whatever language it sent them.
+ */
+private fun serviceIcon(label: String): Int {
+    val l = label.lowercase()
+    return when {
+        l.contains("internet") || l.contains("\u0625\u0646\u062a\u0631\u0646\u062a") || l.contains("\u0627\u0646\u062a\u0631\u0646\u062a") ->
+            Oui.wifi
+        l.contains("land") || l.contains("\u0623\u0631\u0636\u064a") || l.contains("\u0627\u0631\u0636\u0649") || l.contains("\u062e\u0637") ->
+            Oui.call
+        else -> Oui.device
     }
 }

@@ -118,6 +118,17 @@ class PortalController(private val bridge: PortalBridge) {
     private fun submitted(items: List<Captured>): Boolean =
         items.any { it.url.contains("userAuthenticate") || it.url.contains("/auth/login") }
 
+    /** The verification picture, waiting a moment for the page to put it up. */
+    private suspend fun awaitCaptcha(state: JSONObject?): ByteArray? {
+        var bytes = captchaBytes(state)
+        if (bytes != null) return bytes
+        waitFor(CAPTCHA_WAIT_MS) {
+            bytes = captchaBytes(probe())
+            bytes != null
+        }
+        return bytes
+    }
+
     /** The verification picture: the page's own image, taken either from its data URL or its bytes. */
     private fun captchaBytes(state: JSONObject?): ByteArray? {
         val dataUrl = state?.optString("img").orEmpty()
@@ -131,7 +142,11 @@ class PortalController(private val bridge: PortalBridge) {
                 }
             }
         }
-        return bridge.captcha.value
+        bridge.captcha.value?.let { return it }
+        // Last resort: fetch the page's own picture URL with the page's own cookies.
+        val url = state?.optString("imgUrl").orEmpty()
+        if (url.startsWith("https://")) return PortalHooks.fetchImage(url)
+        return null
     }
 
     /**
@@ -183,7 +198,7 @@ class PortalController(private val bridge: PortalBridge) {
         val out = withTimeoutOrNull(ATTEMPT_MS) {
             // 2. The number, on its own. The page decides from it whether it also needs the service
             //    type, so the number has to be in the field before that question is asked.
-            stage(WorkStage.ReadingTypes)
+            stage(WorkStage.SigningIn)
             val typed = try { JSONObject(eval(LoginJs.setNumber(number))) } catch (e: Exception) { null }
             if (typed == null) return@withTimeoutOrNull PortalResult.Failed(PortalError.Slow)
             if (!typed.optBoolean("form")) {
@@ -291,12 +306,21 @@ class PortalController(private val bridge: PortalBridge) {
             return emptyList()
         }
         val started = System.currentTimeMillis()
+        var formSince = 0L
         while (System.currentTimeMillis() - started < SERVICE_WATCH_MS) {
             val options = readServiceTypes()
             if (options.isNotEmpty()) {
                 Log.i(TAG, "watch: ${options.size} service types after ${System.currentTimeMillis() - started} ms")
                 onTypes(options)
                 return options
+            }
+            if (formSince == 0L && formReady()) formSince = System.currentTimeMillis()
+            // A mobile line never gets a selector. Once the form has been up for a while without
+            // one, this is answered - not still reading - so the card clears and he can sign in.
+            if (formSince > 0 && System.currentTimeMillis() - formSince > SERVICE_NO_TYPE_MS) {
+                Log.i(TAG, "watch: this line has no service type")
+                onTypes(emptyList())
+                return emptyList()
             }
             delay(SERVICE_WATCH_STEP_MS)
         }
@@ -351,7 +375,7 @@ class PortalController(private val bridge: PortalBridge) {
             loginError(bridge.responses.value)?.let { failure = it; return@waitFor true }
             val state = probe() ?: return@waitFor false
             if (state.optBoolean("modal")) {
-                val bytes = captchaBytes(state)
+                val bytes = awaitCaptcha(state)
                 if (bytes != null) { image = bytes; return@waitFor true }
             }
             val shown = state.optString("err")
@@ -384,7 +408,7 @@ class PortalController(private val bridge: PortalBridge) {
         eval(LoginJs.REFRESH)
         var image: ByteArray? = null
         waitFor(CAPTCHA_MS) {
-            image = captchaBytes(probe())
+            image = awaitCaptcha(probe())
             image != null
         }
         return image
@@ -435,6 +459,12 @@ class PortalController(private val bridge: PortalBridge) {
         /** How long the app keeps listening for that selector on a slow phone connection. */
         private const val SERVICE_WATCH_MS = 300_000L
         private const val SERVICE_WATCH_STEP_MS = 3_000L
+
+        /** How long a settled form may show no service-type selector before the line is a mobile. */
+        private const val SERVICE_NO_TYPE_MS = 12_000L
+
+        /** How long the app waits for the page's own verification picture. */
+        private const val CAPTCHA_WAIT_MS = 12_000L
 
         /** How long the page may take to put its own form up on a slow phone connection. */
         private const val FORM_WAIT_MS = 90_000L

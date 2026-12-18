@@ -19,6 +19,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import javax.crypto.Cipher
@@ -51,8 +53,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val bridge = PortalBridge()
     private val controller = PortalController(bridge)
 
+    /** The background read of the page's service-type list for the number being typed. */
+    private var typeWatch: Job? = null
+
     private val _state = MutableStateFlow(AppUiState())
     val state: StateFlow<AppUiState> = _state.asStateFlow()
+
+    init {
+        // Collected after the state exists: viewModelScope dispatches immediately on the main
+        // thread, so an init block above the state would touch it before it is there.
+        viewModelScope.launch {
+            controller.stage.collect { st -> _state.update { it.copy(stage = st) } }
+        }
+    }
 
     private var started = false
     private var host: FragmentActivity? = null
@@ -119,6 +132,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 hasSavedCreds = !launch.demo && Vault.hasSaved(app),
             )
         }
+        if (launch.number.isNotBlank()) {
+            // A real read of the live portal for a number handed in on the command line.
+            _state.update { it.copy(phase = AppPhase.Login, number = launch.number) }
+            watchTypes(launch.number)
+            return
+        }
         if (launch.demo) {
             _state.update {
                 it.copy(
@@ -128,7 +147,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         else -> AppPhase.Ready
                     },
                     lineData = Demos.line(),
-                    captchaBytes = if (launch.screen == "login" || launch.screen == "login_error") Demos.captcha() else null,
+                    captchaBytes = if (launch.screen == "login_error") Demos.captcha() else null,
+                    number = if (launch.screen.startsWith("login")) "01500000000" else it.number,
+                    serviceTypes = if (launch.screen.startsWith("login")) Demos.serviceTypes() else it.serviceTypes,
+                    serviceType = if (launch.screen.startsWith("login")) Demos.serviceTypes().firstOrNull() else it.serviceType,
                     error = if (launch.screen == "login_error") AppError(AppErrorKind.CodeNotAccepted) else null,
                 )
             }
@@ -217,8 +239,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             _state.update { it.copy(error = AppError(AppErrorKind.MissingCredentials)) }
             return
         }
+        // Mobiles are 11 digits, landlines 8 or 9; anything in that range is the portal's to judge.
         val digits = s.number.filter { it.isDigit() }
-        if (digits.length !in 10..11 || !(digits.startsWith("01") || digits.startsWith("1"))) {
+        if (digits.length !in 8..11) {
             _state.update { it.copy(error = AppError(AppErrorKind.InvalidNumber)) }
             return
         }
@@ -228,6 +251,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun signIn(creds: Creds, serviceType: String? = null) {
+        // The background read stops here: the sign-in drives the same page, and two hands on one
+        // form would fight over it.
+        typeWatch?.cancel()
+        typeWatch = null
         session = creds
         _state.update { it.copy(busy = true, error = null, captchaBytes = null, code = "") }
         viewModelScope.launch { applyResult(controller.signIn(creds.number, creds.password, serviceType)) }
@@ -293,6 +320,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         PortalError.CodeNotAccepted -> AppErrorKind.CodeNotAccepted
         PortalError.MissingCredentials -> AppErrorKind.MissingCredentials
         PortalError.PortalChanged -> AppErrorKind.PortalChanged
+        PortalError.WrongCredentials -> AppErrorKind.WrongCredentials
+        PortalError.Refused -> AppErrorKind.Refused
         PortalError.Rejected -> AppErrorKind.Rejected
     }
 
@@ -357,7 +386,32 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- small intents -------------------------------------------------------------------
 
-    fun onNumber(v: String) { _state.update { it.copy(number = v) } }
+    fun onNumber(v: String) {
+        _state.update { it.copy(number = v, serviceType = null) }
+        watchTypes(v)
+    }
+
+    /**
+     * Reads the portal's own service-type list while he types, so the card is already there when he
+     * looks for it. The page is a large app on a phone connection, so this keeps listening for a
+     * while instead of deciding after one look; a late list still lands in the state.
+     */
+    private fun watchTypes(v: String) {
+        typeWatch?.cancel()
+        val n = v.trim()
+        if (n.length < 8) {
+            _state.update { it.copy(serviceTypes = emptyList(), readingServiceTypes = false) }
+            return
+        }
+        typeWatch = viewModelScope.launch {
+            delay(500)
+            _state.update { it.copy(readingServiceTypes = true) }
+            val found = controller.watchServiceTypes(n) { types ->
+                _state.update { s -> s.copy(serviceTypes = types, readingServiceTypes = false) }
+            }
+            _state.update { it.copy(serviceTypes = found, readingServiceTypes = false) }
+        }
+    }
 
     fun onPassword(v: String) { _state.update { it.copy(password = v) } }
 

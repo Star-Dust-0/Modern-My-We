@@ -9,6 +9,7 @@
     <string name="section_password">Password</string>
     <string name="section_verification">Verification</string>
     <string name="section_service_type">Service type</string>
+    <string name="reading_service_types">Reading the service types from my.te.eg…</string>
     <string name="service_type_hint">Choose the service this number is on</string>
     <string name="err_choose_type">Choose the service type this line is on.</string>
     <string name="service_number">Service number</string>
@@ -16,6 +17,7 @@
     <string name="code_hint">Type the letters</string>
     <string name="new_code">New code</string>
     <string name="sign_in">Sign in</string>
+    <string name="forgot_password">Forgot password?</string>
     <string name="signing_in">Signing in…</string>
     <string name="unlock">Unlock</string>
     <string name="unlocking">Unlocking…</string>
@@ -88,6 +90,8 @@
     <string name="err_slow">my.te.eg is taking too long to answer. Try again in a minute.</string>
     <string name="err_code">That code was not accepted.</string>
     <string name="err_missing">Enter your service number and password.</string>
+    <string name="err_wrong_credentials">The service number or the password is wrong. Check them and try again.</string>
+    <string name="err_refused">my.te.eg refused the sign-in. Try again in a little while.</string>
     <string name="err_rejected">Sign in failed. Check your service number and password.</string>
     <string name="err_portal_changed">The portal sign-in page changed, so the app opened my.te.eg itself.</string>
     <string name="err_fingerprints">Your fingerprints changed, so the saved sign-in was cleared. Sign in again.</string>
@@ -97,4 +101,8 @@
     <string name="note_save_unavailable">Fingerprint unlock is off on this phone, so the sign-in was not saved.</string>
     <string name="note_save_failed">The sign-in could not be saved.</string>
     <string name="note_not_saved">Not saved. You can sign in again next time.</string>
+    <string name="stage_loading_page">Loading my.te.eg…</string>
+    <string name="stage_reading_types">Reading the service types from my.te.eg…</string>
+    <string name="stage_signing_in">Signing in…</string>
+    <string name="stage_waiting">Waiting for my.te.eg to answer…</string>
 </resources>

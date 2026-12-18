@@ -1,9 +1,10 @@
 package com.stardust.modernmywe.ui
 
 import com.stardust.modernmywe.data.LineData
+import com.stardust.modernmywe.portal.WorkStage
 
 /** Debug-only start options so screens can be captured without a live account. */
-data class Launch(val demo: Boolean = false, val screen: String = "")
+data class Launch(val demo: Boolean = false, val screen: String = "", val number: String = "")
 
 enum class AppPhase { Locked, Login, Working, Ready }
 
@@ -18,6 +19,8 @@ enum class AppErrorKind {
     InvalidNumber,
     ChooseServiceType,
     PortalChanged,
+    WrongCredentials,
+    Refused,
     Rejected,
     FingerprintsChanged,
     VaultUnreadable,
@@ -53,6 +56,10 @@ data class AppUiState(
     val serviceTypes: List<String> = emptyList(),
     /** The one the user picked; null until they do, and never guessed by the app. */
     val serviceType: String? = null,
+    /** True while the app is still reading the page's list for the number he typed. */
+    val readingServiceTypes: Boolean = false,
+    /** What the sign-in is doing right now. */
+    val stage: WorkStage = WorkStage.Idle,
     val busy: Boolean = false,
     val demo: Boolean = false,
     val note: AppNote? = null,

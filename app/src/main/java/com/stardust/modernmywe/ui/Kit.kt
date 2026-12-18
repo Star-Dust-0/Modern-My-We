@@ -8,7 +8,9 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.material.Icon
 import androidx.compose.material.ripple.rememberRipple
+import androidx.compose.ui.res.painterResource
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -102,16 +104,14 @@ fun Modifier.mirrorInRtl(): Modifier {
     return if (rtl) this.scale(scaleX = -1f, scaleY = 1f) else this
 }
 
-/** The four bottom-bar glyphs, drawn in a fixed 24 dp box whatever the screen size. */
+/** The four bottom-bar glyphs, in a fixed 24 dp box whatever the screen size. */
 @Composable
 fun NavGlyph(index: Int, color: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier.size(24.dp)) {
-        // 36 design px is the centre of a 24 dp box at density 3.
-        when (index) {
-            0 -> iconHome(36f, 36f, color)
-            1 -> iconChart(36f, 36f, color)
-            2 -> iconDoc(36f, 36f, color)
-            else -> iconPerson(36f, 36f, color)
-        }
+    val res = when (index) {
+        0 -> Oui.home
+        1 -> Oui.speed
+        2 -> Oui.document
+        else -> Oui.contact
     }
+    Icon(painterResource(res), contentDescription = null, tint = color, modifier = modifier.size(24.dp))
 }

@@ -17,7 +17,11 @@ object LoginJs {
 
     /** Finds the service-number input, falling back from the known id to the visible labels. */
     private const val NUMBER_INPUT = """
-  function vis(e) { return !!(e && e.offsetParent); }
+  function vis(e) {
+    if (!e) return false;
+    if (e.offsetParent) return true;
+    return !!(e.getClientRects && e.getClientRects().length);
+  }
   function words(e) {
     return ((e.innerText || '') + ' ' + (e.value || '') + ' ' + (e.getAttribute('aria-label') || '') + ' ' + (e.placeholder || '')).toLowerCase();
   }
@@ -40,6 +44,25 @@ object LoginJs {
     var ins = document.querySelectorAll('input');
     for (var i = 0; i < ins.length; i++) { if (vis(ins[i]) && ins[i].type === 'password') return ins[i]; }
     return null;
+  }
+  /** The service-type selector the page shows for a line that is not a mobile number. */
+  function labelled(e) {
+    var t = (e.innerText || '') + ' ' + (e.getAttribute('aria-label') || '') + ' ' + (e.placeholder || '');
+    if (/service\s*type|\u0646\u0648\u0639\s*\u0627\u0644\u062e\u062f\u0645\u0629/i.test(t)) return true;
+    var item = e.closest ? e.closest('.ant-form-item') : null;
+    return !!(item && /service\s*type|\u0646\u0648\u0639\s*\u0627\u0644\u062e\u062f\u0645\u0629/i.test(item.innerText || ''));
+  }
+  function findService() {
+    var all = document.querySelectorAll('.ant-select, [role=combobox], select');
+    var first = null;
+    for (var i = 0; i < all.length; i++) {
+      if (!vis(all[i])) continue;
+      var s = words(all[i]);
+      if (s.indexOf('password') !== -1 || s.indexOf('\u0643\u0644\u0645\u0629') !== -1) continue;
+      if (labelled(all[i])) return all[i];
+      if (!first) first = all[i];
+    }
+    return first;
   }
   function setv(el, v) {
     if (!el) return false;
@@ -65,6 +88,14 @@ object LoginJs {
     return null;
   }
 """
+
+    /** Whether the page's own sign-in form is there to be filled right now. */
+    val FORM = """
+(function () {
+$NUMBER_INPUT
+  return JSON.stringify({ form: !!findNumber(), password: !!findPassword(), button: !!findLoginButton() });
+})()
+""".trimIndent()
 
     /** Types the service number into the page's own field. */
     fun setNumber(number: String): String = """
@@ -117,22 +148,35 @@ $NUMBER_INPUT
      * [SERVICE_READ]. When the page shows no selector this reports found:false and the app carries
      * on with the number alone.
      */
+    /** Whether the page has rendered a service-type selector yet. */
+    val SERVICE_FIND = """
+(function () {
+$NUMBER_INPUT
+  var sel = findService();
+  return JSON.stringify({ found: !!sel, current: sel ? (sel.innerText || '').trim().slice(0, 80) : '' });
+})()
+""".trimIndent()
+
+    /**
+     * Opens the service-type selector the page shows for a line that is not a mobile number.
+     *
+     * The list is not hardcoded here: the page owns it (WE OneHome, the landline, home internet),
+     * so this only opens whatever selector the page itself rendered and leaves the reading to
+     * [SERVICE_READ]. When the page shows no selector this reports found:false and the app carries
+     * on with the number alone.
+     */
     val SERVICE_OPEN = """
 (function () {
-  function vis(e) { return !!(e && e.offsetParent); }
-  var sel = null, all = document.querySelectorAll('.ant-select, [role=combobox], select');
-  for (var i = 0; i < all.length; i++) {
-    if (!vis(all[i])) continue;
-    var t = ((all[i].innerText || '') + ' ' + (all[i].getAttribute('aria-label') || '') + ' ' + (all[i].id || '')).toLowerCase();
-    if (t.indexOf('password') !== -1 || t.indexOf('password') !== -1) continue;
-    sel = all[i]; break;
-  }
+$NUMBER_INPUT
+  var sel = findService();
   if (!sel) return JSON.stringify({ found: false });
   var trigger = sel.querySelector('.ant-select-selector') || sel;
   trigger.click();
   var ev = document.createEvent('MouseEvents');
   ev.initMouseEvent('mousedown', true, true, window, 0, 0, 0, 0, 0, false, false, false, false, 0, null);
   trigger.dispatchEvent(ev);
+  var search = sel.querySelector('input');
+  if (search) { try { search.focus(); search.dispatchEvent(ev); } catch (e) { } }
   return JSON.stringify({ found: true, current: (sel.innerText || '').trim().slice(0, 80) });
 })()
 """.trimIndent()
@@ -143,7 +187,11 @@ $NUMBER_INPUT
      */
     val SERVICE_READ = """
 (function () {
-  function vis(e) { return !!(e && e.offsetParent); }
+  function vis(e) {
+    if (!e) return false;
+    if (e.offsetParent) return true;
+    return !!(e.getClientRects && e.getClientRects().length);
+  }
   var out = [], seen = {};
   function add(t) {
     t = (t || '').replace(/\s+/g, ' ').trim();
@@ -166,7 +214,11 @@ $NUMBER_INPUT
     /** Picks the option whose own words the user chose, then closes the list. */
     fun serviceChoose(label: String): String = """
 (function () {
-  function vis(e) { return !!(e && e.offsetParent); }
+  function vis(e) {
+    if (!e) return false;
+    if (e.offsetParent) return true;
+    return !!(e.getClientRects && e.getClientRects().length);
+  }
   var want = ${q(label)}.replace(/\s+/g, ' ').trim();
   var opts = document.querySelectorAll('.ant-select-item-option, .ant-select-dropdown li, [role=option]');
   for (var i = 0; i < opts.length; i++) {
@@ -199,7 +251,11 @@ $NUMBER_INPUT
      */
     val PROBE = """
 (function () {
-  function vis(e) { return !!(e && e.offsetParent); }
+  function vis(e) {
+    if (!e) return false;
+    if (e.offsetParent) return true;
+    return !!(e.getClientRects && e.getClientRects().length);
+  }
   var out = { url: location.href, inputs: false, form: false, modal: false, img: '', imgUrl: '', code: false, ok: false, err: '', submitted: false };
   var u = document.getElementById('login_loginid_input_01');
   out.inputs = vis(u);
@@ -208,15 +264,35 @@ $NUMBER_INPUT
   var modal = document.querySelector('.ant-modal-content') || document.querySelector('.ant-modal');
   out.modal = vis(modal);
   var scope = modal && vis(modal) ? modal : document.body;
-  var imgs = scope.querySelectorAll('img'), best = null;
+  // The verification picture. Its address has changed between builds, so the page is not asked
+  // for a name: the picture is picked by where it sits and how big it is, and its own drawing is
+  // copied out through a canvas, which works whatever the address looks like.
+  var inModal = !!(modal && vis(modal));
+  var imgs = scope.querySelectorAll('img'), best = null, bestScore = -1;
   for (var i = 0; i < imgs.length; i++) {
     var im = imgs[i], s = im.src || '';
-    if (!vis(im) || im.width < 60) continue;
-    if (s.indexOf('data:image') === 0) { best = im; break; }
-    if (s.indexOf('captcha') !== -1) best = im;
+    if (!vis(im) || im.width < 60 || im.height < 20) continue;
+    var name = String(im.className || '') + ' ' + String(im.alt || '') + ' ' + String(im.id || '');
+    if (/logo|avatar|brand|banner|icon/i.test(name)) continue;
+    var looks = /captcha|verify|imgcode|kaptcha|rand|getimage|image/i.test(s) || s.indexOf('data:image') === 0 || s.indexOf('blob:') === 0;
+    if (!looks && !inModal) continue;
+    var score = im.width * im.height;
+    if (s.indexOf('data:image') === 0) score += 1e9; else if (looks) score += 1e8; else score += 1e7;
+    if (score > bestScore) { bestScore = score; best = im; }
   }
   if (best) {
-    if ((best.src || '').indexOf('data:image') === 0) out.img = best.src; else out.imgUrl = best.src;
+    var bsrc = best.src || '';
+    if (bsrc.indexOf('data:image') === 0) out.img = bsrc;
+    else {
+      try {
+        var cv = document.createElement('canvas');
+        cv.width = best.naturalWidth || best.width;
+        cv.height = best.naturalHeight || best.height;
+        cv.getContext('2d').drawImage(best, 0, 0);
+        out.img = cv.toDataURL('image/png');
+      } catch (e) { out.img = ''; }
+      if (!out.img) out.imgUrl = bsrc;
+    }
   }
   var ins = scope.querySelectorAll('input');
   for (var j = 0; j < ins.length; j++) {
@@ -285,7 +361,11 @@ $NUMBER_INPUT
     /** Debug only: names of the visible inputs and buttons, so a mismatch can be diagnosed. */
     val SHAPE = """
 (function () {
-  function vis(e) { return !!(e && e.offsetParent); }
+  function vis(e) {
+    if (!e) return false;
+    if (e.offsetParent) return true;
+    return !!(e.getClientRects && e.getClientRects().length);
+  }
   var out = { url: location.href, inputs: [], buttons: [], selects: [], imgs: 0 };
   var ins = document.querySelectorAll('input');
   for (var i = 0; i < ins.length; i++) {

@@ -17,6 +17,8 @@ fun errorText(e: AppError?): String? = when (e?.kind) {
     AppErrorKind.InvalidNumber -> stringResource(R.string.invalid_number)
     AppErrorKind.ChooseServiceType -> stringResource(R.string.err_choose_type)
     AppErrorKind.PortalChanged -> stringResource(R.string.err_portal_changed)
+    AppErrorKind.WrongCredentials -> stringResource(R.string.err_wrong_credentials)
+    AppErrorKind.Refused -> stringResource(R.string.err_refused)
     AppErrorKind.Rejected -> e.detail?.takeIf { it.isNotBlank() } ?: stringResource(R.string.err_rejected)
     AppErrorKind.FingerprintsChanged -> stringResource(R.string.err_fingerprints)
     AppErrorKind.VaultUnreadable -> stringResource(R.string.err_unreadable)
@@ -32,4 +34,14 @@ fun noteText(n: AppNote): String = when (n) {
     AppNote.SignedOut -> stringResource(R.string.signed_out)
     AppNote.SwitchLine -> stringResource(R.string.switch_line_note)
     AppNote.PortalChanged -> stringResource(R.string.err_portal_changed)
+}
+
+/** What the sign-in is doing, in the phone's language. */
+@Composable
+fun stageText(stage: com.stardust.modernmywe.portal.WorkStage): String = when (stage) {
+    com.stardust.modernmywe.portal.WorkStage.LoadingPage -> stringResource(R.string.stage_loading_page)
+    com.stardust.modernmywe.portal.WorkStage.ReadingTypes -> stringResource(R.string.stage_reading_types)
+    com.stardust.modernmywe.portal.WorkStage.SigningIn -> stringResource(R.string.stage_signing_in)
+    com.stardust.modernmywe.portal.WorkStage.WaitingForPortal -> stringResource(R.string.stage_waiting)
+    com.stardust.modernmywe.portal.WorkStage.Idle -> stringResource(R.string.signing_in)
 }

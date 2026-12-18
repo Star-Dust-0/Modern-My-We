@@ -82,6 +82,8 @@
     <string name="err_slow">my.te.eg بياخد وقت طويل. حاول تاني بعد دقيقة.</string>
     <string name="err_code">الكود مش مقبول.</string>
     <string name="err_missing">اكتب رقم الخدمة وكلمة السر.</string>
+    <string name="err_wrong_credentials">رقم الخدمة أو كلمة السر غلط. راجعهم وحاول تاني.</string>
+    <string name="err_refused">my.te.eg رفض تسجيل الدخول. حاول تاني بعد شوية.</string>
     <string name="err_rejected">الدخول فشل. راجع رقم الخدمة وكلمة السر.</string>
     <string name="err_portal_changed">صفحة الدخول اتغيّرت، فالتطبيق فتح my.te.eg نفسه.</string>
     <string name="err_fingerprints">البصمات اتغيّرت، فالدخول المحفوظ اتمسح. سجّل الدخول تاني.</string>

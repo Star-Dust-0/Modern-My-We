@@ -17,6 +17,8 @@ fun errorText(e: AppError?): String? = when (e?.kind) {
     AppErrorKind.InvalidNumber -> stringResource(R.string.invalid_number)
     AppErrorKind.ChooseServiceType -> stringResource(R.string.err_choose_type)
     AppErrorKind.PortalChanged -> stringResource(R.string.err_portal_changed)
+    AppErrorKind.WrongCredentials -> stringResource(R.string.err_wrong_credentials)
+    AppErrorKind.Refused -> stringResource(R.string.err_refused)
     AppErrorKind.Rejected -> e.detail?.takeIf { it.isNotBlank() } ?: stringResource(R.string.err_rejected)
     AppErrorKind.FingerprintsChanged -> stringResource(R.string.err_fingerprints)
     AppErrorKind.VaultUnreadable -> stringResource(R.string.err_unreadable)

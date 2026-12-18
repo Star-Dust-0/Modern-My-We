@@ -320,6 +320,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         PortalError.CodeNotAccepted -> AppErrorKind.CodeNotAccepted
         PortalError.MissingCredentials -> AppErrorKind.MissingCredentials
         PortalError.PortalChanged -> AppErrorKind.PortalChanged
+        PortalError.WrongCredentials -> AppErrorKind.WrongCredentials
+        PortalError.Refused -> AppErrorKind.Refused
         PortalError.Rejected -> AppErrorKind.Rejected
     }
 

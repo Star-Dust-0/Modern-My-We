@@ -58,9 +58,11 @@ adb exec-out screencap -p > shots/login_ar_sheet.png
 adb emu network speed hsdpa || true
 adb emu network delay umts || true
 
-# A mobile line has no service-type selector: the card must clear instead of reading forever.
-# The whole flow is driven from the keyboard (Next, then Done submits) so no button has to be hit
-# through the soft keyboard.
+# No soft keyboard for these runs: every field is filled from the keyboard driver, so the page
+# layout never shifts and a tap always lands where it was measured.
+for ime in $(adb shell ime list -s | tr -d '\r'); do adb shell ime disable "$ime" || true; done
+
+# A mobile line has no service-type selector: the card must clear instead of reading forever
 adb shell am force-stop com.stardust.modernmywe
 sleep 2
 adb shell am start -n com.stardust.modernmywe/.MainActivity
@@ -68,20 +70,43 @@ sleep 7
 adb shell input tap 540 661
 sleep 2
 adb shell input text "01500000000"
-sleep 7
+sleep 6
 adb exec-out screencap -p > shots/live_mobile_1_reading.png
-sleep 12
+sleep 8
 adb exec-out screencap -p > shots/live_mobile_2_settled.png
-adb shell input keyevent 66
+adb shell input tap 540 975
 sleep 2
 adb shell input text "Test1234"
 sleep 2
 adb exec-out screencap -p > shots/live_mobile_3_password.png
-# Done submits: the page must ask for its own picture, and the card must draw it
-adb shell input keyevent 66
+adb shell input tap 540 1784
+sleep 40
+adb exec-out screencap -p > shots/live_mobile_4_submitted.png
+
+# A landline: the page's own list, the chosen type carried, and then its verification picture
+adb shell am force-stop com.stardust.modernmywe
+sleep 2
+adb shell am start -n com.stardust.modernmywe/.MainActivity
+sleep 7
+adb shell input tap 540 661
+sleep 2
+adb shell input text "034594574"
+sleep 12
+adb exec-out screencap -p > shots/live_captcha_0_types.png
+adb shell input tap 540 1036
+sleep 3
+adb exec-out screencap -p > shots/live_captcha_0b_sheet.png
+adb shell input tap 540 1808
+sleep 3
+adb shell input tap 540 1382
+sleep 2
+adb shell input text "Test1234"
+sleep 2
+adb exec-out screencap -p > shots/live_captcha_0c_filled.png
+adb shell input tap 540 1867
 sleep 45
 adb exec-out screencap -p > shots/live_captcha_1.png
-sleep 25
+sleep 20
 adb exec-out screencap -p > shots/live_captcha_2.png
 adb shell logcat -d | grep -E "MMW|Captcha|captcha" | tail -60 > shots/live_log.txt || true
 adb shell logcat -d -b crash | tail -40 >> shots/live_log.txt || true

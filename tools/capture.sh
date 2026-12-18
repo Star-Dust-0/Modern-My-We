@@ -77,6 +77,13 @@ adb exec-out screencap -p > shots/live_1_types.png
 adb shell input tap 540 1867
 sleep 8
 adb exec-out screencap -p > shots/live_2_nopass.png
+# Choose the service type the page offered, so the sign-in can reach the portal at all
+adb shell input tap 540 1036
+sleep 3
+adb exec-out screencap -p > shots/live_2b_sheet.png
+adb shell input tap 540 1808
+sleep 3
+adb exec-out screencap -p > shots/live_2c_chosen.png
 # A wrong password: the portal's own message, still on the app's screen
 adb shell input tap 540 1382
 sleep 2

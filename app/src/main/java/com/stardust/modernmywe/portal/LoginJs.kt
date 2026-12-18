@@ -264,15 +264,35 @@ $NUMBER_INPUT
   var modal = document.querySelector('.ant-modal-content') || document.querySelector('.ant-modal');
   out.modal = vis(modal);
   var scope = modal && vis(modal) ? modal : document.body;
-  var imgs = scope.querySelectorAll('img'), best = null;
+  // The verification picture. Its address has changed between builds, so the page is not asked
+  // for a name: the picture is picked by where it sits and how big it is, and its own drawing is
+  // copied out through a canvas, which works whatever the address looks like.
+  var inModal = !!(modal && vis(modal));
+  var imgs = scope.querySelectorAll('img'), best = null, bestScore = -1;
   for (var i = 0; i < imgs.length; i++) {
     var im = imgs[i], s = im.src || '';
-    if (!vis(im) || im.width < 60) continue;
-    if (s.indexOf('data:image') === 0) { best = im; break; }
-    if (s.indexOf('captcha') !== -1) best = im;
+    if (!vis(im) || im.width < 60 || im.height < 20) continue;
+    var name = String(im.className || '') + ' ' + String(im.alt || '') + ' ' + String(im.id || '');
+    if (/logo|avatar|brand|banner|icon/i.test(name)) continue;
+    var looks = /captcha|verify|imgcode|kaptcha|rand|getimage|image/i.test(s) || s.indexOf('data:image') === 0 || s.indexOf('blob:') === 0;
+    if (!looks && !inModal) continue;
+    var score = im.width * im.height;
+    if (s.indexOf('data:image') === 0) score += 1e9; else if (looks) score += 1e8; else score += 1e7;
+    if (score > bestScore) { bestScore = score; best = im; }
   }
   if (best) {
-    if ((best.src || '').indexOf('data:image') === 0) out.img = best.src; else out.imgUrl = best.src;
+    var bsrc = best.src || '';
+    if (bsrc.indexOf('data:image') === 0) out.img = bsrc;
+    else {
+      try {
+        var cv = document.createElement('canvas');
+        cv.width = best.naturalWidth || best.width;
+        cv.height = best.naturalHeight || best.height;
+        cv.getContext('2d').drawImage(best, 0, 0);
+        out.img = cv.toDataURL('image/png');
+      } catch (e) { out.img = ''; }
+      if (!out.img) out.imgUrl = bsrc;
+    }
   }
   var ins = scope.querySelectorAll('input');
   for (var j = 0; j < ins.length; j++) {

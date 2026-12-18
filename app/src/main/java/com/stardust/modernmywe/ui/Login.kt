@@ -55,6 +55,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.material.Icon
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
@@ -152,7 +154,12 @@ fun LoginScreen(
                         modifier = Modifier.size(40.dp).semantics { contentDescription = label },
                     ) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Canvas(Modifier.size(24.dp)) { iconEye(36f, 36f, c.ter) }
+                            Icon(
+                                painterResource(Oui.eyes),
+                                contentDescription = null,
+                                tint = c.ter,
+                                modifier = Modifier.size(24.dp),
+                            )
                             if (passwordVisible) {
                                 Canvas(Modifier.size(24.dp)) {
                                     drawLine(c.ter, Offset(u(8f), u(64f)), Offset(u(64f), u(8f)), strokeWidth = u(3f))
@@ -349,7 +356,12 @@ private fun ServiceTypeSelector(selected: String?, reading: Boolean, onOpen: () 
             )
             if (!reading) {
                 Spacer(Modifier.width(12.dp))
-                Canvas(Modifier.size(18.dp)) { iconChevron(27f, 27f, c.sec) }
+                Icon(
+                    painterResource(Oui.arrowDown),
+                    contentDescription = null,
+                    tint = c.sec,
+                    modifier = Modifier.size(18.dp),
+                )
             }
         }
     }
@@ -421,12 +433,22 @@ private fun ServiceSheet(
                                 Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(c.blueSoft),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Canvas(Modifier.size(18.dp)) { serviceGlyph(option, c.blue) }
+                                Icon(
+                                    painterResource(serviceIcon(option)),
+                                    contentDescription = null,
+                                    tint = c.blue,
+                                    modifier = Modifier.size(18.dp),
+                                )
                             }
                             Spacer(Modifier.width(14.dp))
                             Body(option, 15f, c.ink, FontWeight.Medium, Modifier.weight(1f))
                             if (option == selected) {
-                                Canvas(Modifier.size(20.dp)) { iconCheck(30f, 30f, c.blue) }
+                                Icon(
+                                    painterResource(Oui.checked),
+                                    contentDescription = null,
+                                    tint = c.blue,
+                                    modifier = Modifier.size(20.dp),
+                                )
                             }
                         }
                     }
@@ -602,5 +624,20 @@ private fun PrimaryButton(text: String, enabled: Boolean, onClick: () -> Unit) {
         ) {
             Body(text, 16f, if (enabled) c.onBlue else c.ter, FontWeight.SemiBold)
         }
+    }
+}
+
+/**
+ * The glyph for one service-type option, taken from the One UI icon set and chosen from the
+ * option's own words: the portal's names are the input, in whatever language it sent them.
+ */
+private fun serviceIcon(label: String): Int {
+    val l = label.lowercase()
+    return when {
+        l.contains("internet") || l.contains("\u0625\u0646\u062a\u0631\u0646\u062a") || l.contains("\u0627\u0646\u062a\u0631\u0646\u062a") ->
+            Oui.wifi
+        l.contains("land") || l.contains("\u0623\u0631\u0636\u064a") || l.contains("\u0627\u0631\u0636\u0649") || l.contains("\u062e\u0637") ->
+            Oui.call
+        else -> Oui.device
     }
 }

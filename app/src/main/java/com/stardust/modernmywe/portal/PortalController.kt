@@ -22,6 +22,14 @@ enum class PortalError {
     CodeNotAccepted,
     MissingCredentials,
     PortalChanged,
+
+    /** The portal turned the sign-in down with a code it uses for a wrong number or password. */
+    WrongCredentials,
+
+    /** The portal turned the sign-in down for a reason the app cannot name. */
+    Refused,
+
+    /** The portal turned the sign-in down and showed its own sentence on the page. */
     Rejected,
 }
 
@@ -95,8 +103,15 @@ class PortalController(private val bridge: PortalBridge) {
 
     private suspend fun probe(): JSONObject? = try { JSONObject(eval(LoginJs.PROBE)) } catch (e: Exception) { null }
 
-    /** The portal's own answer to a sign-in attempt, read from the request the page sent itself. */
-    private fun loginError(items: List<Captured>): String? {
+    /** What the portal said when it turned a sign-in down. */
+    private data class Refusal(val kind: PortalError, val text: String? = null)
+
+    /**
+     * The portal's own answer to a sign-in attempt, read from the request the page sent itself.
+     * Its codes are machine numbers; the screen only ever shows a sentence, so the code is kept in
+     * the log and what travels on is the kind of refusal.
+     */
+    private fun loginError(items: List<Captured>): Refusal? {
         val last = items.lastOrNull { it.requestBody.contains("acctId") } ?: return null
         return try {
             val root = JSONObject(last.body)
@@ -108,7 +123,17 @@ class PortalController(private val bridge: PortalBridge) {
             // failure is only reported here when it is a real failure; the page's words are read by
             // the probe and win over this line.
             val failed = (no.isNotEmpty() && no != "0") || (ret.isNotEmpty() && ret != "0" && ret != "9999")
-            if (failed) msg.ifBlank { "Sign in failed ($no)" } else null
+            if (!failed) return null
+            android.util.Log.i("MMW", "portal refused the sign-in: errorNo=$no retCode=$ret")
+            when {
+                // The portal's own sentence is the best thing to show when it sent one.
+                msg.isNotBlank() -> Refusal(PortalError.Rejected, msg)
+                // Codes in the portal's sign-in family mean the number or the password is wrong.
+                // Only one of them has been seen in full (60301023110815001), so the family is
+                // matched by its leading digits and everything else falls to the general sentence.
+                no.startsWith("6030102311") -> Refusal(PortalError.WrongCredentials)
+                else -> Refusal(PortalError.Refused)
+            }
         } catch (e: Exception) {
             null
         }
@@ -370,24 +395,29 @@ class PortalController(private val bridge: PortalBridge) {
     /** Watches the page after the form was sent: data, an error line, or the picture's dialog. */
     private suspend fun awaitSignInResult(): PortalResult {
         var image: ByteArray? = null
-        var failure: String? = null
+        var failure: PortalError? = null
+        var failureText: String? = null
         val settled = waitFor(SUBMIT_MS) {
             if (hasData()) return@waitFor true
             if (bridge.failed.value) return@waitFor true
-            loginError(bridge.responses.value)?.let { failure = it; return@waitFor true }
+            loginError(bridge.responses.value)?.let {
+                failure = it.kind; failureText = it.text; return@waitFor true
+            }
             val state = probe() ?: return@waitFor false
             if (state.optBoolean("modal")) {
                 val bytes = awaitCaptcha(state)
                 if (bytes != null) { image = bytes; return@waitFor true }
             }
             val shown = state.optString("err")
-            if (shown.isNotBlank()) { failure = shown; return@waitFor true }
+            if (shown.isNotBlank()) {
+                failure = PortalError.Rejected; failureText = shown; return@waitFor true
+            }
             false
         }
         if (hasData()) return PortalResult.Ready
         if (bridge.failed.value) return PortalResult.Failed(PortalError.Offline)
         image?.let { return PortalResult.NeedsCaptcha(it) }
-        failure?.let { return PortalResult.Failed(PortalError.Rejected, it) }
+        failure?.let { return PortalResult.Failed(it, failureText) }
         return PortalResult.Failed(if (settled) PortalError.CodeNotAccepted else PortalError.Slow)
     }
 

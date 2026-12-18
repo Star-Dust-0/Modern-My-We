@@ -90,6 +90,7 @@ dependencies {
     implementation("androidx.webkit:webkit:1.11.0")
     implementation("androidx.fragment:fragment-ktx:1.8.2")
     implementation("androidx.biometric:biometric:1.1.0")
+    implementation("io.github.oneuiproject:icons:1.1.0")
 
     testImplementation("junit:junit:4.13.2")
     // Android ships org.json, but a JVM unit test needs a real implementation of it.

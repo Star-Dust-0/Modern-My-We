@@ -54,9 +54,6 @@ shot login_ar --ez demo true --es screen login
 adb shell input tap 540 975
 sleep 3
 adb exec-out screencap -p > shots/login_ar_sheet.png
-# Live checks against the real portal over a slow mobile link, on the app's own screens
-adb emu network speed hsdpa || true
-adb emu network delay umts || true
 
 # No soft keyboard for these runs: every field is filled from the keyboard driver, so the page
 # layout never shifts and a tap always lands where it was measured.

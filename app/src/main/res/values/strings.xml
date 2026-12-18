@@ -90,6 +90,8 @@
     <string name="err_slow">my.te.eg is taking too long to answer. Try again in a minute.</string>
     <string name="err_code">That code was not accepted.</string>
     <string name="err_missing">Enter your service number and password.</string>
+    <string name="err_wrong_credentials">The service number or the password is wrong. Check them and try again.</string>
+    <string name="err_refused">my.te.eg refused the sign-in. Try again in a little while.</string>
     <string name="err_rejected">Sign in failed. Check your service number and password.</string>
     <string name="err_portal_changed">The portal sign-in page changed, so the app opened my.te.eg itself.</string>
     <string name="err_fingerprints">Your fingerprints changed, so the saved sign-in was cleared. Sign in again.</string>

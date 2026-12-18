@@ -19,6 +19,8 @@ enum class AppErrorKind {
     InvalidNumber,
     ChooseServiceType,
     PortalChanged,
+    WrongCredentials,
+    Refused,
     Rejected,
     FingerprintsChanged,
     VaultUnreadable,

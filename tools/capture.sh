@@ -66,42 +66,22 @@ sleep 6
 adb shell input tap 540 661
 sleep 2
 adb shell input text "01503015721"
-adb shell input keyevent 4
+adb shell input tap 540 250
 sleep 6
 adb exec-out screencap -p > shots/live_mobile_1_reading.png
-sleep 22
+sleep 16
 adb exec-out screencap -p > shots/live_mobile_2_settled.png
 adb shell input tap 540 975
 sleep 2
 adb shell input text "Test1234"
-adb shell input keyevent 4
+adb shell input tap 540 250
 sleep 3
 adb exec-out screencap -p > shots/live_mobile_3_password.png
-
-# A landline: the page asks for its own verification picture, which must render in the card
-adb shell am force-stop com.stardust.modernmywe
-sleep 2
-adb shell am start -n com.stardust.modernmywe/.MainActivity
-sleep 6
-adb shell input tap 540 661
-sleep 2
-adb shell input text "034594574"
-adb shell input keyevent 4
-sleep 20
-adb exec-out screencap -p > shots/live_captcha_0_types.png
-adb shell input tap 540 1036
-sleep 3
-adb shell input tap 540 1808
-sleep 3
-adb shell input tap 540 1382
-sleep 2
-adb shell input text "Test1234"
-adb shell input keyevent 4
-sleep 3
-adb shell input tap 540 1867
-sleep 45
+# The same mobile line, submitted: the page must ask for its picture, and the card must draw it
+adb shell input tap 540 1784
+sleep 50
 adb exec-out screencap -p > shots/live_captcha_1.png
-sleep 20
+sleep 25
 adb exec-out screencap -p > shots/live_captcha_2.png
 adb shell logcat -d -s MMW:I | tail -40 > shots/live_log.txt || true
 adb shell logcat -d -b crash | tail -40 >> shots/live_log.txt || true

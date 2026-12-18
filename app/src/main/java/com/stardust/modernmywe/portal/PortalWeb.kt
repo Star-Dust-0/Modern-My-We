@@ -179,6 +179,11 @@ object PortalHooks {
                 // fetched here, so the session cookie is never sent anywhere else.
                 if (!isAllowed(url)) return null
                 if (!isCaptchaImage(url)) return null
+                // Only a plain picture request is taken here. The page also talks to its picture
+                // service with its own script requests, and those must reach the network
+                // untouched: answering one of those from here drops the headers the browser's
+                // own cross-origin checks need, and the page then draws nothing at all.
+                if (request.method != "GET") return null
                 return try {
                     val conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
                     CookieManager.getInstance().getCookie(url)?.let { conn.setRequestProperty("Cookie", it) }
@@ -192,7 +197,16 @@ object PortalHooks {
                     if (bytes.isEmpty() || bytes.size > 512_000) return null
                     bridge.setCaptcha(bytes)
                     val mime = conn.contentType?.substringBefore(';')?.trim().orEmpty().ifEmpty { "image/png" }
-                    WebResourceResponse(mime, null, ByteArrayInputStream(bytes))
+                    // The answer carries the cross-origin headers the page's own script needs, so
+                    // taking the picture here cannot break the page that asked for it.
+                    WebResourceResponse(
+                        mime, null, 200, "OK",
+                        mapOf(
+                            "Access-Control-Allow-Origin" to ORIGIN,
+                            "Access-Control-Allow-Credentials" to "true",
+                        ),
+                        ByteArrayInputStream(bytes),
+                    )
                 } catch (e: Exception) {
                     null
                 }

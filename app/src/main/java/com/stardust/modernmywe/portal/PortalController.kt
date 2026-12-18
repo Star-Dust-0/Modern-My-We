@@ -126,6 +126,7 @@ class PortalController(private val bridge: PortalBridge) {
             bytes = captchaBytes(probe())
             bytes != null
         }
+        if (bytes == null) android.util.Log.i("MMW", "captcha: nothing to draw after ${CAPTCHA_WAIT_MS} ms")
         return bytes
     }
 
@@ -466,7 +467,7 @@ class PortalController(private val bridge: PortalBridge) {
         private const val WATCH_STEP_MS = 2_000L
 
         /** How long a settled form may show no service-type selector before the line is a mobile. */
-        private const val SERVICE_NO_TYPE_MS = 8_000L
+        private const val SERVICE_NO_TYPE_MS = 5_000L
 
         /** How long the app waits for the page's own verification picture. */
         private const val CAPTCHA_WAIT_MS = 12_000L

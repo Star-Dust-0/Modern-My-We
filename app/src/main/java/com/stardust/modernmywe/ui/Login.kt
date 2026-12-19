@@ -261,13 +261,13 @@ private fun BrandRow() {
     val c = appColors()
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(56.dp).clip(CircleShape).background(c.primary), contentAlignment = Alignment.Center) {
-            // The monochrome layer of the launcher icon is the WE mark; the adaptive-icon XML is a
-            // bitmap layer, so the raster is used directly (painterResource cannot draw that XML).
+            // A drawn WE mark, not the launcher raster: it fills the circle and takes the icon tint,
+            // so it reads the same in both themes and is never mirrored by the layout direction.
             Icon(
-                painterResource(R.drawable.my_we_launcher_monochrome_layer),
+                painterResource(R.drawable.ic_we_mark),
                 contentDescription = null,
                 tint = c.onPrimary,
-                modifier = Modifier.size(34.dp),
+                modifier = Modifier.size(38.dp),
             )
         }
         Spacer(Modifier.width(12.dp))
@@ -523,16 +523,20 @@ fun VerificationScreen(
     val backLabel = stringResource(R.string.back)
     LaunchedEffect(Unit) { codeFocus.requestFocus() }
 
+    // The code field and the Confirm button are pinned to the bottom of the safe area, above the
+    // keyboard, so the autofocus the plan asks for never hides the button the user has to press.
+    // Everything above them scrolls in the room that is left.
     Column(
         Modifier
             .fillMaxSize()
             .statusBarsPadding()
             .navigationBarsPadding()
-            .imePadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 22.dp),
+            .imePadding(),
     ) {
-        Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Clickable(onClick = onBack, modifier = Modifier.size(44.dp).semantics { contentDescription = backLabel }) {
                 Box(
                     Modifier.fillMaxSize().clip(CircleShape).background(c.card),
@@ -550,83 +554,86 @@ fun VerificationScreen(
             Body(stringResource(R.string.verify_title), 18f, c.ink, FontWeight.Bold)
         }
 
-        Spacer(Modifier.height(28.dp))
-        Box(
-            Modifier.size(72.dp).clip(RoundedCornerShape(22.dp)).background(c.primarySoft),
-            contentAlignment = Alignment.Center,
+        Column(
+            Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 22.dp),
         ) {
-            Icon(
-                painterResource(Oui.lock),
-                contentDescription = null,
-                tint = c.primarySoftInk,
-                modifier = Modifier.size(32.dp),
-            )
-        }
-
-        Spacer(Modifier.height(18.dp))
-        Body(stringResource(R.string.verify_code_title), 26f, c.ink, FontWeight.Bold)
-        Spacer(Modifier.height(8.dp))
-        Body(stringResource(R.string.verify_desc), 14f, c.sec)
-        if (number.isNotBlank()) {
-            Spacer(Modifier.height(4.dp))
-            Body(number, 15f, c.ink, FontWeight.Bold)
-        }
-
-        Spacer(Modifier.height(20.dp))
-        CaptchaImage(captcha, Modifier.fillMaxWidth())
-        Spacer(Modifier.height(10.dp))
-        Clickable(onClick = onRefresh, role = Role.Button) {
-            Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    painterResource(Oui.refresh),
-                    contentDescription = null,
-                    tint = c.primary,
-                    modifier = Modifier.size(16.dp),
-                )
-                Spacer(Modifier.width(6.dp))
-                Body(stringResource(R.string.change_image), 14f, c.primary, FontWeight.SemiBold)
-            }
-        }
-
-        Spacer(Modifier.height(10.dp))
-        CodeField(
-            value = code,
-            placeholder = stringResource(R.string.code_hint),
-            onChange = onCode,
-            onDone = onConfirm,
-            focusRequester = codeFocus,
-        )
-
-        if (errorMessage != null) {
-            Spacer(Modifier.height(16.dp))
-            Box(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.errorBg)
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-            ) {
-                Body(errorMessage, 13f, c.errorInk, FontWeight.Medium)
-            }
-        }
-
-        Spacer(Modifier.height(20.dp))
-        PrimaryCta(
-            text = stringResource(if (busy) R.string.signing_in else R.string.confirm),
-            enabled = !busy,
-            onClick = onConfirm,
-            spinner = busy,
-        )
-
-        if (busy) {
             Spacer(Modifier.height(12.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(Modifier.size(14.dp), color = c.primary, strokeWidth = 2.dp)
-                Spacer(Modifier.width(8.dp))
-                Body(stageText(stage), 13f, c.sec, FontWeight.Medium)
+            Box(
+                Modifier.size(72.dp).clip(RoundedCornerShape(22.dp)).background(c.primarySoft),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painterResource(Oui.lock),
+                    contentDescription = null,
+                    tint = c.primarySoftInk,
+                    modifier = Modifier.size(32.dp),
+                )
             }
+            Spacer(Modifier.height(18.dp))
+            Body(stringResource(R.string.verify_code_title), 26f, c.ink, FontWeight.Bold)
+            Spacer(Modifier.height(8.dp))
+            Body(stringResource(R.string.verify_desc), 14f, c.sec)
+            if (number.isNotBlank()) {
+                Spacer(Modifier.height(4.dp))
+                Body(number, 15f, c.ink, FontWeight.Bold)
+            }
+            Spacer(Modifier.height(20.dp))
+            CaptchaImage(captcha, Modifier.fillMaxWidth())
+            Spacer(Modifier.height(10.dp))
+            Clickable(onClick = onRefresh, role = Role.Button) {
+                Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        painterResource(Oui.refresh),
+                        contentDescription = null,
+                        tint = c.primary,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Body(stringResource(R.string.change_image), 14f, c.primary, FontWeight.SemiBold)
+                }
+            }
+            if (errorMessage != null) {
+                Spacer(Modifier.height(12.dp))
+                Box(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.errorBg)
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                ) {
+                    Body(errorMessage, 13f, c.errorInk, FontWeight.Medium)
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            InfoBox(Oui.info, stringResource(R.string.verify_info))
+            Spacer(Modifier.height(12.dp))
         }
 
-        Spacer(Modifier.height(22.dp))
-        InfoBox(Oui.info, stringResource(R.string.verify_info))
-        Spacer(Modifier.height(28.dp))
+        Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp)) {
+            CodeField(
+                value = code,
+                placeholder = stringResource(R.string.code_hint),
+                onChange = onCode,
+                onDone = onConfirm,
+                focusRequester = codeFocus,
+            )
+            if (busy) {
+                Spacer(Modifier.height(10.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(14.dp), color = c.primary, strokeWidth = 2.dp)
+                    Spacer(Modifier.width(8.dp))
+                    Body(stageText(stage), 13f, c.sec, FontWeight.Medium)
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            PrimaryCta(
+                text = stringResource(if (busy) R.string.signing_in else R.string.confirm),
+                enabled = !busy,
+                onClick = onConfirm,
+                spinner = busy,
+            )
+            Spacer(Modifier.height(12.dp))
+        }
     }
 }
 

@@ -11,6 +11,7 @@ import com.stardust.modernmywe.demo.Demos
 import com.stardust.modernmywe.portal.PortalBridge
 import com.stardust.modernmywe.portal.PortalController
 import com.stardust.modernmywe.portal.PortalError
+import com.stardust.modernmywe.portal.PortalHooks
 import com.stardust.modernmywe.portal.PortalParser
 import com.stardust.modernmywe.portal.PortalResult
 import com.stardust.modernmywe.security.Unlock
@@ -444,4 +445,59 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun closeSite() { _state.update { it.copy(showSite = false) } }
 
     fun clearNote() { _state.update { it.copy(note = null) } }
+
+    // ---- appearance, remember me, and the portal routes -------------------------------
+
+    fun setTheme(mode: ThemeMode) {
+        ThemePref.save(getApplication(), mode)
+        _state.update { it.copy(themeMode = mode) }
+    }
+
+    /** The home menu's one-tap switch: light, dark, then back to the phone's own setting. */
+    fun cycleTheme() {
+        val next = when (_state.value.themeMode) {
+            ThemeMode.SYSTEM -> ThemeMode.LIGHT
+            ThemeMode.LIGHT -> ThemeMode.DARK
+            ThemeMode.DARK -> ThemeMode.SYSTEM
+        }
+        setTheme(next)
+    }
+
+    fun onRememberMe(on: Boolean) { _state.update { it.copy(rememberMe = on) } }
+
+    fun reloadSite() { controller.reload() }
+
+    fun openForgot() = openRoute(PortalHooks.FORGOT_PASSWORD)
+
+    fun openRegister() = openRoute(PortalHooks.REGISTER)
+
+    fun openManagePlan() = openRoute(PortalHooks.MANAGE_PLAN)
+
+    fun openRechargePage() = openRoute(PortalHooks.RECHARGE)
+
+    private fun openRoute(url: String) {
+        controller.openRoute(url)
+        _state.update { it.copy(showSite = true) }
+    }
+
+    fun openBranchLocator() {
+        val app = getApplication<Application>()
+        val geo = android.content.Intent(
+            android.content.Intent.ACTION_VIEW,
+            android.net.Uri.parse("geo:0,0?q=WE+Telecom+Egypt+branch"),
+        )
+        val web = android.content.Intent(
+            android.content.Intent.ACTION_VIEW,
+            android.net.Uri.parse("https://te.eg/wps/portal/te/Personal/Store-Locator"),
+        )
+        val intent = if (geo.resolveActivity(app.packageManager) != null) geo else web
+        intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { app.startActivity(intent) }
+            .onFailure { _state.update { it.copy(note = AppNote.SaveUnavailable) } }
+    }
+
+    /** Leaving the verification screen: the picture is dropped and the code cleared. */
+    fun cancelCaptcha() {
+        _state.update { it.copy(captcha = null, code = "", error = null) }
+    }
 }

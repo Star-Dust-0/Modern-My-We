@@ -1,14 +1,13 @@
 package com.stardust.modernmywe.ui
 
 import android.graphics.BitmapFactory
-import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -27,24 +27,27 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.ExperimentalComposeUiApi
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupProperties
+import androidx.compose.material.CircularProgressIndicator
+import androidx.compose.material.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -52,48 +55,49 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.material.Icon
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import com.stardust.modernmywe.R
+import com.stardust.modernmywe.portal.WorkStage
 
 /**
- * The app's own sign-in, laid out to the approved design: one card per question, the portal's own
- * service-type list in a sheet, the portal's own error line, and one full-width button.
+ * The app's own sign-in, laid out to the approved WE design: the brand row, one hero title, the
+ * fields straight on the background, the remember switch, one pill button, and the disclaimer box.
  */
 @Composable
 fun LoginScreen(
     number: String,
     password: String,
-    code: String,
-    captcha: ByteArray?,
     error: AppError?,
     busy: Boolean,
     canClear: Boolean,
     serviceTypes: List<String>,
     serviceType: String?,
     readingTypes: Boolean = false,
-    stage: com.stardust.modernmywe.portal.WorkStage = com.stardust.modernmywe.portal.WorkStage.Idle,
+    stage: WorkStage = WorkStage.Idle,
+    rememberMe: Boolean = true,
+    onRememberMe: (Boolean) -> Unit = {},
     onNumber: (String) -> Unit,
     onServiceType: (String) -> Unit,
     onPassword: (String) -> Unit,
-    onCode: (String) -> Unit,
-    onRefresh: () -> Unit,
     onSubmit: () -> Unit,
     onClear: () -> Unit,
     onOpenSite: () -> Unit,
     onForgot: () -> Unit = onOpenSite,
+    onRegister: () -> Unit = onOpenSite,
 ) {
     val c = appColors()
     val errorMessage = errorText(error)
     val passwordFocus = remember { FocusRequester() }
-    val codeFocus = remember { FocusRequester() }
     var passwordVisible by remember { mutableStateOf(false) }
     var sheetOpen by remember { mutableStateOf(false) }
 
@@ -104,153 +108,138 @@ fun LoginScreen(
             .navigationBarsPadding()
             .imePadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 19.dp),
+            .padding(horizontal = 22.dp),
     ) {
-        Column(Modifier.fillMaxWidth().padding(top = 40.dp, bottom = 18.dp)) {
-            Body(stringResource(R.string.app_name), 27f, c.ink, FontWeight.Bold)
-            Spacer(Modifier.height(6.dp))
-            Body(stringResource(R.string.sign_in_subtitle), 13f, c.sec)
-        }
+        Spacer(Modifier.height(18.dp))
+        BrandRow()
 
-        LoginCard(stringResource(R.string.section_line)) {
-            LoginField(
-                value = number,
-                placeholder = stringResource(R.string.service_number),
-                keyboard = KeyboardType.Phone,
-                imeAction = ImeAction.Next,
-                onChange = onNumber,
-                onNext = { passwordFocus.requestFocus() },
-                onDone = onSubmit,
-            )
-        }
+        Spacer(Modifier.height(28.dp))
+        Body(stringResource(R.string.login_title), 32f, c.ink, FontWeight.ExtraBold)
+        Spacer(Modifier.height(6.dp))
+        Body(stringResource(R.string.login_subtitle), 14f, c.sec)
+
+        Spacer(Modifier.height(24.dp))
+        FieldLabel(stringResource(R.string.label_service_number))
+        Spacer(Modifier.height(8.dp))
+        LoginField(
+            value = number,
+            placeholder = stringResource(R.string.service_number_hint),
+            keyboard = KeyboardType.Phone,
+            imeAction = ImeAction.Next,
+            onChange = onNumber,
+            onNext = { passwordFocus.requestFocus() },
+            onDone = onSubmit,
+            ltr = true,
+        )
 
         if (serviceTypes.isNotEmpty() || readingTypes) {
-            Spacer(Modifier.height(LoginCardGap))
-            LoginCard(stringResource(R.string.section_service_type)) {
-                ServiceTypeSelector(
-                    selected = serviceType,
-                    reading = readingTypes && serviceTypes.isEmpty(),
-                    onOpen = { sheetOpen = true },
-                )
-            }
-        }
-
-        Spacer(Modifier.height(LoginCardGap))
-        LoginCard(stringResource(R.string.section_password)) {
-            LoginField(
-                value = password,
-                placeholder = stringResource(R.string.password_label),
-                keyboard = KeyboardType.Password,
-                secret = !passwordVisible,
-                imeAction = if (captcha != null) ImeAction.Next else ImeAction.Done,
-                onChange = onPassword,
-                onNext = { if (captcha != null) codeFocus.requestFocus() },
-                onDone = onSubmit,
-                focusRequester = passwordFocus,
-                trailing = {
-                    val label = stringResource(if (passwordVisible) R.string.hide_password else R.string.show_password)
-                    Clickable(
-                        onClick = { passwordVisible = !passwordVisible },
-                        modifier = Modifier.size(40.dp).semantics { contentDescription = label },
-                    ) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Icon(
-                                painterResource(if (passwordVisible) Oui.passwordHide else Oui.passwordShow),
-                                contentDescription = null,
-                                tint = c.ter,
-                                modifier = Modifier.size(24.dp),
-                            )
-                        }
-                    }
-                },
+            Spacer(Modifier.height(16.dp))
+            FieldLabel(stringResource(R.string.section_service_type))
+            Spacer(Modifier.height(8.dp))
+            ServiceTypeSelector(
+                selected = serviceType,
+                reading = readingTypes && serviceTypes.isEmpty(),
+                onOpen = { sheetOpen = true },
             )
         }
 
-        if (captcha != null) {
-            Spacer(Modifier.height(LoginCardGap))
-            LoginCard(stringResource(R.string.section_verification)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    CaptchaImage(captcha, Modifier.weight(1f))
-                    Spacer(Modifier.width(8.dp))
-                    Clickable(onClick = onRefresh) {
-                        Row(
-                            Modifier.padding(horizontal = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(
-                                painterResource(Oui.refresh),
-                                contentDescription = null,
-                                tint = c.blue,
-                                modifier = Modifier.size(16.dp),
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            Body(stringResource(R.string.new_code), 13f, c.blue, FontWeight.SemiBold)
-                        }
+        Spacer(Modifier.height(16.dp))
+        FieldLabel(stringResource(R.string.label_password))
+        Spacer(Modifier.height(8.dp))
+        LoginField(
+            value = password,
+            placeholder = stringResource(R.string.label_password),
+            keyboard = KeyboardType.Password,
+            secret = !passwordVisible,
+            imeAction = ImeAction.Done,
+            onChange = onPassword,
+            onNext = onSubmit,
+            onDone = onSubmit,
+            focusRequester = passwordFocus,
+            trailing = {
+                val label = stringResource(if (passwordVisible) R.string.hide_password else R.string.show_password)
+                Clickable(
+                    onClick = { passwordVisible = !passwordVisible },
+                    modifier = Modifier.size(40.dp).semantics { contentDescription = label },
+                ) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Icon(
+                            painterResource(if (passwordVisible) Oui.passwordHide else Oui.passwordShow),
+                            contentDescription = null,
+                            tint = c.ter,
+                            modifier = Modifier.size(22.dp),
+                        )
                     }
                 }
-                Spacer(Modifier.height(12.dp))
-                LoginField(
-                    value = code,
-                    placeholder = stringResource(R.string.code_hint),
-                    keyboard = KeyboardType.Text,
-                    imeAction = ImeAction.Done,
-                    onChange = onCode,
-                    onNext = onSubmit,
-                    onDone = onSubmit,
-                    focusRequester = codeFocus,
-                )
+            },
+        )
+
+        Spacer(Modifier.height(18.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                Body(stringResource(R.string.remember_me), 15f, c.ink, FontWeight.SemiBold)
+                Spacer(Modifier.width(10.dp))
+                PillSwitch(on = rememberMe, onToggle = { onRememberMe(!rememberMe) })
+            }
+            Clickable(onClick = onForgot, role = Role.Button) {
+                Box(Modifier.padding(horizontal = 4.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
+                    Body(
+                        stringResource(R.string.forgot_password), 14f,
+                        if (c.primarySoftInk == c.primary) c.primary else c.primarySoftInk, FontWeight.SemiBold,
+                    )
+                }
             }
         }
 
         if (errorMessage != null) {
-            Spacer(Modifier.height(14.dp))
-            Body(errorMessage, 13f, c.red, FontWeight.Medium, Modifier.padding(horizontal = 4.dp))
-        }
-
-        Spacer(Modifier.height(20.dp))
-        Clickable(onClick = onForgot, modifier = Modifier.fillMaxWidth(), role = Role.Button) {
-            Box(Modifier.fillMaxWidth().height(28.dp), contentAlignment = Alignment.CenterEnd) {
-                Body(stringResource(R.string.forgot_password), 14f, c.blue, FontWeight.SemiBold)
+            Spacer(Modifier.height(16.dp))
+            Box(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.errorBg)
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+            ) {
+                Body(errorMessage, 13f, c.errorInk, FontWeight.Medium)
             }
         }
 
-        if (busy) {
-            Spacer(Modifier.height(14.dp))
-            Body(stageText(stage), 13f, c.sec, FontWeight.Medium, Modifier.padding(horizontal = 4.dp))
-        }
-
-        Spacer(Modifier.height(27.dp))
-        PrimaryButton(
-            text = stringResource(if (busy) R.string.signing_in else R.string.sign_in),
+        Spacer(Modifier.height(22.dp))
+        PrimaryCta(
+            text = stringResource(if (busy) R.string.sign_in_busy else R.string.sign_in),
             enabled = !busy,
             onClick = onSubmit,
+            spinner = busy,
         )
 
-        Spacer(Modifier.height(20.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Clickable(onClick = onOpenSite) {
-                Box(Modifier.padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
-                    Body(stringResource(R.string.open_site), 13f, c.sec, FontWeight.Medium)
-                }
+        if (busy) {
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(Modifier.size(14.dp), color = c.primary, strokeWidth = 2.dp)
+                Spacer(Modifier.width(8.dp))
+                Body(stageText(stage), 13f, c.sec, FontWeight.Medium)
             }
-            if (canClear) {
-                Clickable(onClick = onClear) {
-                    Box(Modifier.padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
-                        Body(stringResource(R.string.clear_saved_data), 13f, c.sec, FontWeight.Medium)
-                    }
+        }
+
+        Spacer(Modifier.height(18.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            Body(stringResource(R.string.no_account), 14f, c.sec)
+            Clickable(onClick = onRegister, role = Role.Button) {
+                Box(Modifier.padding(horizontal = 2.dp, vertical = 6.dp)) {
+                    Body(stringResource(R.string.create_account), 14f, c.primary, FontWeight.Bold)
                 }
             }
         }
 
-        Spacer(Modifier.height(29.dp))
-        Body(
-            stringResource(R.string.privacy_note),
-            12f,
-            c.ter,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-            align = TextAlign.Center,
-        )
-        Spacer(Modifier.height(40.dp))
+        if (canClear) {
+            Spacer(Modifier.height(4.dp))
+            Clickable(onClick = onClear, role = Role.Button, modifier = Modifier.fillMaxWidth()) {
+                Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                    Body(stringResource(R.string.clear_saved_data), 13f, c.ter, FontWeight.Medium)
+                }
+            }
+        }
+
+        Spacer(Modifier.height(22.dp))
+        DisclaimerBox()
+        Spacer(Modifier.height(28.dp))
     }
 
     if (sheetOpen) {
@@ -266,22 +255,63 @@ fun LoginScreen(
     }
 }
 
-/** The gap between the sign-in cards, as the approved render measures it. */
-private val LoginCardGap = 13.dp
-
-/** One question per card: the label sits in the card, the field is a rounded box inside it. */
+/** The WE mark and the two lines beside it. */
 @Composable
-private fun LoginCard(title: String, content: @Composable ColumnScope.() -> Unit) {
+private fun BrandRow() {
     val c = appColors()
-    val shape = RoundedCornerShape(22.dp)
-    Column(Modifier.fillMaxWidth().cardShadow(shape).background(c.card, shape).padding(16.dp)) {
-        Body(title, 13f, c.sec, FontWeight.Medium)
-        Spacer(Modifier.height(8.dp))
-        content()
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(56.dp).clip(CircleShape).background(c.primary), contentAlignment = Alignment.Center) {
+            Icon(
+                painterResource(R.drawable.ic_launcher_monochrome),
+                contentDescription = null,
+                tint = c.onPrimary,
+                modifier = Modifier.size(34.dp),
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column {
+            Body(stringResource(R.string.app_name), 18f, c.ink, FontWeight.Bold)
+            Spacer(Modifier.height(2.dp))
+            Body(stringResource(R.string.brand_subtitle), 13f, c.sec)
+        }
     }
 }
 
-/** A field in a card: the value at the start, an optional control at the end. */
+@Composable
+private fun FieldLabel(text: String) {
+    Body(text, 14f, appColors().ink, FontWeight.SemiBold)
+}
+
+/** The pill switch the design uses for "remember me". */
+@Composable
+private fun PillSwitch(on: Boolean, onToggle: () -> Unit) {
+    val c = appColors()
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val travel by animateDpAsState(if (on) 22.dp else 0.dp, label = "pillSwitch")
+    val label = stringResource(R.string.remember_me)
+    Box(
+        Modifier
+            .size(width = 52.dp, height = 30.dp)
+            .clip(RoundedCornerShape(50))
+            .background(if (on) c.primary else c.track),
+        contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart,
+    ) {
+        Box(
+            Modifier
+                .offset(x = if (rtl) -travel else travel)
+                .size(24.dp)
+                .clip(CircleShape)
+                .background(Color.White),
+        )
+        Clickable(
+            onClick = onToggle,
+            role = Role.Switch,
+            modifier = Modifier.fillMaxSize().semantics { contentDescription = label },
+        ) { Box(Modifier.fillMaxSize()) }
+    }
+}
+
+/** One field: a 54 dp box with the label above it and a purple border while it has the focus. */
 @Composable
 private fun LoginField(
     value: String,
@@ -293,17 +323,19 @@ private fun LoginField(
     onDone: () -> Unit = {},
     secret: Boolean = false,
     focusRequester: FocusRequester? = null,
-    textWeight: FontWeight = FontWeight.Medium,
     background: Color? = null,
+    ltr: Boolean = false,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val c = appColors()
-    val shape = RoundedCornerShape(15.dp)
+    val shape = RoundedCornerShape(16.dp)
+    var focused by remember { mutableStateOf(false) }
+    val border = if (focused) c.primary else Color.Transparent
     val base = Modifier
         .fillMaxWidth()
-        .height(49.dp)
+        .height(54.dp)
         .background(background ?: c.fieldBg, shape)
-        .then(if (background == null) Modifier.border(1.dp, c.fieldBorder, shape) else Modifier)
+        .border(1.5.dp, border, shape)
     BasicTextField(
         value = value,
         onValueChange = onChange,
@@ -314,11 +346,14 @@ private fun LoginField(
         textStyle = TextStyle(
             fontSize = 17.sp,
             color = c.ink,
-            fontWeight = textWeight,
+            fontWeight = FontWeight.Medium,
+            textDirection = if (ltr) TextDirection.Ltr else TextDirection.Content,
+            textAlign = if (ltr) TextAlign.Start else TextAlign.Start,
             platformStyle = PlatformTextStyle(includeFontPadding = false),
         ),
-        cursorBrush = SolidColor(c.blue),
-        modifier = (if (focusRequester != null) base.focusRequester(focusRequester) else base),
+        cursorBrush = SolidColor(c.primary),
+        modifier = (if (focusRequester != null) base.focusRequester(focusRequester) else base)
+            .onFocusChanged { focused = it.isFocused },
         decorationBox = { inner ->
             Row(
                 Modifier.fillMaxSize().padding(horizontal = 16.dp),
@@ -338,14 +373,14 @@ private fun LoginField(
 @Composable
 private fun ServiceTypeSelector(selected: String?, reading: Boolean, onOpen: () -> Unit) {
     val c = appColors()
-    val shape = RoundedCornerShape(15.dp)
+    val shape = RoundedCornerShape(16.dp)
     Clickable(
         onClick = onOpen,
         enabled = !reading,
-        modifier = Modifier.fillMaxWidth().clip(shape).background(c.blueSoft),
+        modifier = Modifier.fillMaxWidth().clip(shape).background(c.fieldBg),
     ) {
         Row(
-            Modifier.fillMaxWidth().height(49.dp).padding(horizontal = 16.dp),
+            Modifier.fillMaxWidth().height(54.dp).padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Body(
@@ -354,7 +389,7 @@ private fun ServiceTypeSelector(selected: String?, reading: Boolean, onOpen: () 
                     selected != null -> selected
                     else -> stringResource(R.string.service_type_hint)
                 },
-                17f,
+                16f,
                 if (selected == null) c.sec else c.ink,
                 FontWeight.SemiBold,
                 Modifier.weight(1f),
@@ -398,7 +433,7 @@ private fun ServiceSheet(
                 Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .background(c.barTrack, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                    .background(c.card, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
                     .navigationBarsPadding()
                     .padding(top = 10.dp, bottom = 12.dp),
             ) {
@@ -435,13 +470,13 @@ private fun ServiceSheet(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Box(
-                                Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(c.blueSoft),
+                                Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(c.primarySoft),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
                                     painterResource(serviceIcon(option)),
                                     contentDescription = null,
-                                    tint = c.blue,
+                                    tint = c.primarySoftInk,
                                     modifier = Modifier.size(18.dp),
                                 )
                             }
@@ -451,7 +486,7 @@ private fun ServiceSheet(
                                 Icon(
                                     painterResource(Oui.checked),
                                     contentDescription = null,
-                                    tint = c.blue,
+                                    tint = c.primary,
                                     modifier = Modifier.size(20.dp),
                                 )
                             }
@@ -461,6 +496,179 @@ private fun ServiceSheet(
             }
         }
     }
+}
+
+/**
+ * The verification screen the portal's picture gets: its own screen, so the picture and the code
+ * field are never squeezed against the keyboard on the sign-in screen.
+ */
+@Composable
+fun VerificationScreen(
+    captcha: ByteArray?,
+    code: String,
+    number: String,
+    busy: Boolean,
+    error: AppError?,
+    stage: WorkStage = WorkStage.Idle,
+    onCode: (String) -> Unit,
+    onConfirm: () -> Unit,
+    onRefresh: () -> Unit,
+    onBack: () -> Unit,
+) {
+    val c = appColors()
+    val errorMessage = errorText(error)
+    val codeFocus = remember { FocusRequester() }
+    val backLabel = stringResource(R.string.back)
+    LaunchedEffect(Unit) { codeFocus.requestFocus() }
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .imePadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 22.dp),
+    ) {
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Clickable(onClick = onBack, modifier = Modifier.size(44.dp).semantics { contentDescription = backLabel }) {
+                Box(
+                    Modifier.fillMaxSize().clip(CircleShape).background(c.card),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painterResource(Oui.back),
+                        contentDescription = null,
+                        tint = c.ink,
+                        modifier = Modifier.size(22.dp).mirrorInRtl(),
+                    )
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            Body(stringResource(R.string.verify_title), 18f, c.ink, FontWeight.Bold)
+        }
+
+        Spacer(Modifier.height(28.dp))
+        Box(
+            Modifier.size(72.dp).clip(RoundedCornerShape(22.dp)).background(c.primarySoft),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painterResource(Oui.lock),
+                contentDescription = null,
+                tint = c.primarySoftInk,
+                modifier = Modifier.size(32.dp),
+            )
+        }
+
+        Spacer(Modifier.height(18.dp))
+        Body(stringResource(R.string.verify_code_title), 26f, c.ink, FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
+        Body(stringResource(R.string.verify_desc), 14f, c.sec)
+        if (number.isNotBlank()) {
+            Spacer(Modifier.height(4.dp))
+            Body(number, 15f, c.ink, FontWeight.Bold)
+        }
+
+        Spacer(Modifier.height(20.dp))
+        CaptchaImage(captcha, Modifier.fillMaxWidth())
+        Spacer(Modifier.height(10.dp))
+        Clickable(onClick = onRefresh, role = Role.Button) {
+            Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    painterResource(Oui.refresh),
+                    contentDescription = null,
+                    tint = c.primary,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+                Body(stringResource(R.string.change_image), 14f, c.primary, FontWeight.SemiBold)
+            }
+        }
+
+        Spacer(Modifier.height(10.dp))
+        CodeField(
+            value = code,
+            placeholder = stringResource(R.string.code_hint),
+            onChange = onCode,
+            onDone = onConfirm,
+            focusRequester = codeFocus,
+        )
+
+        if (errorMessage != null) {
+            Spacer(Modifier.height(16.dp))
+            Box(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.errorBg)
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+            ) {
+                Body(errorMessage, 13f, c.errorInk, FontWeight.Medium)
+            }
+        }
+
+        Spacer(Modifier.height(20.dp))
+        PrimaryCta(
+            text = stringResource(if (busy) R.string.signing_in else R.string.confirm),
+            enabled = !busy,
+            onClick = onConfirm,
+            spinner = busy,
+        )
+
+        if (busy) {
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(Modifier.size(14.dp), color = c.primary, strokeWidth = 2.dp)
+                Spacer(Modifier.width(8.dp))
+                Body(stageText(stage), 13f, c.sec, FontWeight.Medium)
+            }
+        }
+
+        Spacer(Modifier.height(22.dp))
+        InfoBox(Oui.info, stringResource(R.string.verify_info))
+        Spacer(Modifier.height(28.dp))
+    }
+}
+
+/** The code field: wide, spaced, centred, with the purple focus border. */
+@Composable
+private fun CodeField(
+    value: String,
+    placeholder: String,
+    onChange: (String) -> Unit,
+    onDone: () -> Unit,
+    focusRequester: FocusRequester,
+) {
+    val c = appColors()
+    val shape = RoundedCornerShape(16.dp)
+    var focused by remember { mutableStateOf(false) }
+    BasicTextField(
+        value = value,
+        onValueChange = onChange,
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { onDone() }),
+        textStyle = TextStyle(
+            fontSize = 20.sp,
+            color = c.ink,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 4.sp,
+            textAlign = TextAlign.Center,
+            platformStyle = PlatformTextStyle(includeFontPadding = false),
+        ),
+        cursorBrush = SolidColor(c.primary),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(56.dp)
+            .background(c.fieldBg, shape)
+            .border(if (focused) 2.dp else 1.dp, if (focused) c.primary else Color.Transparent, shape)
+            .focusRequester(focusRequester)
+            .onFocusChanged { focused = it.isFocused },
+        decorationBox = { inner ->
+            Box(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+                if (value.isEmpty()) Body(placeholder, 16f, c.ter, align = TextAlign.Center)
+                inner()
+            }
+        },
+    )
 }
 
 @Composable
@@ -473,43 +681,57 @@ fun UnlockScreen(busy: Boolean, error: AppError?, onUnlock: () -> Unit, onUsePas
             .statusBarsPadding()
             .navigationBarsPadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp),
+            .padding(horizontal = 22.dp),
     ) {
-        Column(Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 20.dp)) {
-            Body(stringResource(R.string.app_name), 27f, c.ink, FontWeight.Bold)
-            Spacer(Modifier.height(4.dp))
-            Body(stringResource(R.string.unlock_subtitle), 13f, c.sec)
-        }
-        InfoCard(stringResource(R.string.account_lock)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier.size(52.dp).clip(CircleShape).background(c.blueSoft),
-                    contentAlignment = Alignment.Center,
-                ) { FingerprintMark() }
-                Spacer(Modifier.width(16.dp))
-                Column(Modifier.weight(1f)) {
-                    Body(
-                        stringResource(if (busy) R.string.waiting_fingerprint else R.string.saved_sign_in),
-                        15f, c.ink, FontWeight.SemiBold,
-                    )
-                    Spacer(Modifier.height(3.dp))
-                    Body(stringResource(R.string.tap_unlock), 12f, c.sec)
-                }
+        Spacer(Modifier.height(18.dp))
+        BrandRow()
+        Spacer(Modifier.height(28.dp))
+        Body(stringResource(R.string.unlock_subtitle), 14f, c.sec)
+        Spacer(Modifier.height(20.dp))
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(c.card).padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier.size(48.dp).clip(RoundedCornerShape(16.dp)).background(c.primarySoft),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painterResource(Oui.lock),
+                    contentDescription = null,
+                    tint = c.primarySoftInk,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Body(
+                    stringResource(if (busy) R.string.waiting_fingerprint else R.string.saved_sign_in),
+                    15f, c.ink, FontWeight.SemiBold,
+                )
+                Spacer(Modifier.height(3.dp))
+                Body(stringResource(R.string.tap_unlock), 12f, c.sec)
             }
         }
         if (errorMessage != null) {
-            Spacer(Modifier.height(14.dp))
-            Body(errorMessage, 13f, c.red, FontWeight.Medium, Modifier.padding(horizontal = 4.dp))
+            Spacer(Modifier.height(16.dp))
+            Box(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.errorBg)
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+            ) {
+                Body(errorMessage, 13f, c.errorInk, FontWeight.Medium)
+            }
         }
         Spacer(Modifier.height(22.dp))
-        PrimaryButton(
+        PrimaryCta(
             text = stringResource(if (busy) R.string.unlocking else R.string.unlock),
             enabled = !busy,
             onClick = onUnlock,
+            spinner = busy,
         )
-        Spacer(Modifier.height(12.dp))
-        Clickable(onClick = onUsePassword) {
-            Box(Modifier.padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
+        Spacer(Modifier.height(10.dp))
+        Clickable(onClick = onUsePassword, role = Role.Button, modifier = Modifier.fillMaxWidth()) {
+            Box(Modifier.fillMaxWidth().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
                 Body(stringResource(R.string.sign_in_with_password), 13f, c.sec, FontWeight.Medium)
             }
         }
@@ -517,42 +739,17 @@ fun UnlockScreen(busy: Boolean, error: AppError?, onUnlock: () -> Unit, onUsePas
     }
 }
 
+/** The portal's picture, always on white so its letters stay readable in the dark theme. */
 @Composable
-private fun FingerprintMark() {
-    val c = appColors()
-    Canvas(Modifier.size(26.dp)) {
-        val w = 2.2f * density / 3f
-        val cx = size.width / 2f
-        val cy = size.height / 2f
-        val stroke = androidx.compose.ui.graphics.drawscope.Stroke(
-            width = w,
-            cap = androidx.compose.ui.graphics.StrokeCap.Round,
-        )
-        for (i in 0..2) {
-            val r = size.minDimension * (0.20f + 0.14f * i)
-            drawArc(
-                color = c.blue,
-                startAngle = 200f + i * 6f,
-                sweepAngle = 140f + (2 - i) * 20f,
-                useCenter = false,
-                topLeft = Offset(cx - r, cy - r),
-                size = androidx.compose.ui.geometry.Size(r * 2, r * 2),
-                style = stroke,
-            )
-        }
-    }
-}
-
-@Composable
-private fun CaptchaImage(bytes: ByteArray, modifier: Modifier = Modifier) {
+private fun CaptchaImage(bytes: ByteArray?, modifier: Modifier = Modifier) {
     val c = appColors()
     val label = stringResource(R.string.verification_image)
     val bmp = remember(bytes) {
-        runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size) }.getOrNull()
+        bytes?.let { runCatching { BitmapFactory.decodeByteArray(it, 0, it.size) }.getOrNull() }
     }
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(16.dp)
     Box(
-        modifier.height(64.dp).clip(shape).background(c.card).border(1.dp, c.fieldBorder, shape),
+        modifier.height(72.dp).clip(shape).background(Color.White).border(1.dp, c.fieldBorder, shape),
         contentAlignment = Alignment.Center,
     ) {
         if (bmp != null) {
@@ -563,72 +760,69 @@ private fun CaptchaImage(bytes: ByteArray, modifier: Modifier = Modifier) {
                 contentScale = ContentScale.Fit,
             )
         } else {
-            Body(stringResource(R.string.image_not_loaded), 12f, c.ter)
+            Body(stringResource(R.string.image_not_loaded), 12f, Color(0xFF6B6E78))
         }
     }
 }
 
+/** The one full-width pill button. */
 @Composable
-private fun Field(
-    value: String,
-    placeholder: String,
-    keyboard: KeyboardType,
-    imeAction: ImeAction,
-    onChange: (String) -> Unit,
-    onNext: () -> Unit = {},
-    onDone: () -> Unit = {},
-    secret: Boolean = false,
-    focusRequester: FocusRequester? = null,
-    trailing: (@Composable () -> Unit)? = null,
-) {
+private fun PrimaryCta(text: String, enabled: Boolean, onClick: () -> Unit, spinner: Boolean = false) {
     val c = appColors()
-    val shape = RoundedCornerShape(16.dp)
-    val base = Modifier.fillMaxWidth().background(c.fieldBg, shape).border(1.dp, c.fieldBorder, shape)
-    BasicTextField(
-        value = value,
-        onValueChange = onChange,
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = keyboard, imeAction = imeAction),
-        keyboardActions = KeyboardActions(onNext = { onNext() }, onDone = { onDone() }),
-        visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
-        textStyle = TextStyle(
-            fontSize = 17.sp,
-            color = c.ink,
-            fontWeight = FontWeight.Medium,
-            platformStyle = PlatformTextStyle(includeFontPadding = false),
-        ),
-        cursorBrush = SolidColor(c.blue),
-        modifier = (if (focusRequester != null) base.focusRequester(focusRequester) else base)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        decorationBox = { inner ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) {
-                    if (value.isEmpty()) Body(placeholder, 15f, c.ter)
-                    inner()
-                }
-                trailing?.invoke()
-            }
-        },
-    )
-}
-
-
-@Composable
-private fun PrimaryButton(text: String, enabled: Boolean, onClick: () -> Unit) {
-    val c = appColors()
-    val shape = RoundedCornerShape(25.dp)
+    val shape = RoundedCornerShape(50)
     Clickable(
         onClick = onClick,
         enabled = enabled,
         role = Role.Button,
-        modifier = Modifier.fillMaxWidth().clip(shape).background(if (enabled) c.blue else c.track),
+        modifier = Modifier.fillMaxWidth().clip(shape).background(if (enabled) c.primary else c.track),
     ) {
         Box(
-            Modifier.fillMaxWidth().height(49.dp).padding(horizontal = 16.dp),
+            Modifier.fillMaxWidth().height(54.dp).padding(horizontal = 16.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Body(text, 16f, if (enabled) c.onBlue else c.ter, FontWeight.SemiBold)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (spinner) {
+                    CircularProgressIndicator(Modifier.size(16.dp), color = c.onPrimary, strokeWidth = 2.dp)
+                    Spacer(Modifier.width(10.dp))
+                }
+                Body(text, 16f, if (enabled) c.onPrimary else c.ter, FontWeight.Bold)
+            }
         }
+    }
+}
+
+/** The security note at the bottom of the sign-in screen. */
+@Composable
+private fun DisclaimerBox() {
+    val c = appColors()
+    val shape = RoundedCornerShape(22.dp)
+    Row(
+        Modifier.fillMaxWidth().border(1.dp, c.fieldBorder, shape).padding(16.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Icon(
+            painterResource(Oui.security),
+            contentDescription = null,
+            tint = c.sec,
+            modifier = Modifier.size(20.dp),
+        )
+        Spacer(Modifier.width(10.dp))
+        Body(stringResource(R.string.disclaimer), 12f, c.sec)
+    }
+}
+
+/** A quiet rounded box with one glyph and one sentence. */
+@Composable
+private fun InfoBox(glyph: Int, text: String) {
+    val c = appColors()
+    val shape = RoundedCornerShape(20.dp)
+    Row(
+        Modifier.fillMaxWidth().border(1.dp, c.fieldBorder, shape).padding(16.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Icon(painterResource(glyph), contentDescription = null, tint = c.sec, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(10.dp))
+        Body(text, 12f, c.sec)
     }
 }
 

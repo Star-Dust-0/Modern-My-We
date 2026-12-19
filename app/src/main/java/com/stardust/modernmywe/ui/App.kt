@@ -1,5 +1,6 @@
 package com.stardust.modernmywe.ui
 
+import android.view.View
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -11,14 +12,18 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.text.BasicText
+import androidx.compose.material.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -28,9 +33,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.fragment.app.FragmentActivity
@@ -48,16 +58,21 @@ import com.stardust.modernmywe.portal.PortalHooks
  */
 @Composable
 fun App(launch: Launch) {
-    val dark = isSystemInDarkTheme()
-    WeTheme(dark) { AppContent(launch, dark) }
+    val vm: AppViewModel = viewModel()
+    val s by vm.state.collectAsState()
+    val systemDark = isSystemInDarkTheme()
+    val dark = when (s.themeMode) {
+        ThemeMode.SYSTEM -> systemDark
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+    }
+    WeTheme(dark) { AppContent(launch, dark, vm, s) }
 }
 
 @Composable
-private fun AppContent(launch: Launch, dark: Boolean) {
+private fun AppContent(launch: Launch, dark: Boolean, vm: AppViewModel, s: AppUiState) {
     val ctx = LocalContext.current
     val activity = ctx as? FragmentActivity
-    val vm: AppViewModel = viewModel()
-    val s by vm.state.collectAsState()
     val c = appColors()
 
     DisposableEffect(activity) {
@@ -82,7 +97,7 @@ private fun AppContent(launch: Launch, dark: Boolean) {
                 // The page is laid out at the real screen size even while the app's own screen is on top:
                 // a one-pixel viewport makes the portal's own layout degenerate, and the page then
                 // never renders the parts the app has to read.
-                modifier = if (s.showSite) Modifier.fillMaxSize().statusBarsPadding() else Modifier.fillMaxSize().alpha(0f),
+                modifier = if (s.showSite) Modifier.fillMaxSize() else Modifier.fillMaxSize().alpha(0f),
                 factory = { view ->
                     PortalHooks.create(view, vm.bridge).also { web ->
                         vm.attach(web)
@@ -93,21 +108,31 @@ private fun AppContent(launch: Launch, dark: Boolean) {
                     vm.detach(web)
                     PortalHooks.dispose(web)
                 },
+                // While the app's own screens are on top the page must not take focus or be read out
+                // by an accessibility service: it is invisible, so nothing on it is on screen.
+                update = { web ->
+                    web.isFocusable = s.showSite
+                    web.isFocusableInTouchMode = s.showSite
+                    web.importantForAccessibility = if (s.showSite) {
+                        View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+                    } else {
+                        View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                    }
+                },
             )
         }
 
         if (s.showSite) {
             BackHandler { vm.closeSite() }
-            BasicText(
-                stringResource(R.string.site_note),
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .background(c.bg)
-                    .padding(12.dp),
-                style = TextStyle(fontSize = 11.sp3, color = c.sec),
-            )
+            Column(Modifier.fillMaxSize().background(c.bg)) {
+                SiteBar(
+                    onClose = { vm.closeSite() },
+                    onReload = { vm.reloadSite() },
+                )
+                Box(Modifier.fillMaxSize()) {
+                    // The WebView itself is the AndroidView above; this only holds its place.
+                }
+            }
         } else {
             val data = s.lineData
             when {
@@ -131,6 +156,15 @@ private fun AppContent(launch: Launch, dark: Boolean) {
                                     notice = errorText(s.error)
                                         ?: if (s.fromCache) stringResource(R.string.offline_cached) else null,
                                     onRefresh = { vm.refresh() },
+                                    onOpenSite = { vm.openSite() },
+                                    onTheme = { vm.cycleTheme() },
+                                    onSignOut = { vm.signOut() },
+                                    onManagePlan = { vm.selectTab(1) },
+                                    onOtherSystems = { vm.openManagePlan() },
+                                    onExtraPackages = { vm.openManagePlan() },
+                                    onRechargeLog = { vm.selectTab(2) },
+                                    onBranch = { vm.openBranchLocator() },
+                                    onSwitchLine = { vm.selectTab(3) },
                                 )
                                 1 -> UsageScreen(data) { vm.selectTab(0) }
                                 2 -> RechargesScreen(data)
@@ -158,11 +192,22 @@ private fun AppContent(launch: Launch, dark: Boolean) {
                     onUsePassword = { vm.usePassword() },
                 )
 
+                s.captcha != null -> VerificationScreen(
+                    captcha = s.captcha?.bytes,
+                    code = s.code,
+                    number = s.number,
+                    busy = s.busy,
+                    error = s.error,
+                    stage = s.stage,
+                    onCode = { vm.onCode(it) },
+                    onConfirm = { vm.submit() },
+                    onRefresh = { vm.refreshCaptcha() },
+                    onBack = { vm.cancelCaptcha() },
+                )
+
                 else -> LoginScreen(
                     number = s.number,
                     password = s.password,
-                    code = s.code,
-                    captcha = s.captcha?.bytes,
                     error = s.error,
                     busy = s.busy,
                     canClear = !s.demo && s.hasSavedCreds,
@@ -170,16 +215,65 @@ private fun AppContent(launch: Launch, dark: Boolean) {
                     serviceType = s.serviceType,
                     readingTypes = s.readingServiceTypes,
                     stage = s.stage,
+                    rememberMe = s.rememberMe,
+                    onRememberMe = { vm.onRememberMe(it) },
                     onNumber = { vm.onNumber(it) },
                     onServiceType = { vm.onServiceType(it) },
                     onPassword = { vm.onPassword(it) },
-                    onCode = { vm.onCode(it) },
-                    onRefresh = { vm.refreshCaptcha() },
                     onSubmit = { vm.submit() },
                     onClear = { vm.clearSaved() },
                     onOpenSite = { vm.openSite() },
+                    onForgot = { vm.openForgot() },
+                    onRegister = { vm.openRegister() },
                 )
             }
         }
     }
+}
+
+/** The bar over the embedded portal: close, the host with its lock, and a reload. */
+@Composable
+private fun SiteBar(onClose: () -> Unit, onReload: () -> Unit) {
+    val c = appColors()
+    val closeLabel = stringResource(R.string.close)
+    val reloadLabel = stringResource(R.string.site_reload)
+    Row(
+        Modifier.fillMaxWidth().statusBarsPadding().background(c.bg).padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Clickable(onClick = onClose, modifier = Modifier.size(44.dp).semantics { contentDescription = closeLabel }) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Icon(
+                    painterResource(Oui.close),
+                    contentDescription = null,
+                    tint = c.ink,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                painterResource(Oui.lock),
+                contentDescription = null,
+                tint = c.sec,
+                modifier = Modifier.size(14.dp),
+            )
+            Box(Modifier.size(6.dp))
+            Body("my.te.eg", 14f, c.ink, FontWeight.SemiBold)
+            Box(Modifier.size(6.dp))
+            Body(stringResource(R.string.site_https), 11f, c.sec)
+        }
+        Clickable(onClick = onReload, modifier = Modifier.size(44.dp).semantics { contentDescription = reloadLabel }) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Icon(
+                    painterResource(Oui.refresh),
+                    contentDescription = null,
+                    tint = c.ink,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+    }
+    Box(Modifier.fillMaxWidth().height(1.dp).background(c.divider))
 }

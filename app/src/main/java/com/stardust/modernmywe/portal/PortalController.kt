@@ -467,6 +467,12 @@ class PortalController(private val bridge: PortalBridge) {
     /** Shows the portal itself, for a sign-in the app's own form could not drive. */
     fun openSite() { web?.loadUrl(PortalHooks.HOME) }
 
+    /** Opens one of the portal's own pages (forgot password, register, manage plan, recharge). */
+    fun openRoute(url: String) { web?.loadUrl(url) }
+
+    /** Reloads whatever the page is showing, for the embedded site's own reload control. */
+    fun reload() { web?.reload() }
+
     /** Drops the portal's cookies. Used by "clear saved data" and by signing out. */
     fun clearCookies() {
         CookieManager.getInstance().removeAllCookies(null)

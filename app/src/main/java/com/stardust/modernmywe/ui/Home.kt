@@ -54,6 +54,15 @@ fun HomeScreen(
     lastUpdated: Long?,
     notice: String?,
     onRefresh: () -> Unit,
+    onOpenSite: () -> Unit = {},
+    onTheme: () -> Unit = {},
+    onSignOut: () -> Unit = {},
+    onManagePlan: () -> Unit = {},
+    onOtherSystems: () -> Unit = {},
+    onExtraPackages: () -> Unit = {},
+    onRechargeLog: () -> Unit = {},
+    onBranch: () -> Unit = {},
+    onSwitchLine: () -> Unit = {},
 ) {
     val c = appColors()
     val pull = rememberPullRefreshState(refreshing = refreshing, onRefresh = onRefresh)

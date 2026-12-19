@@ -1,6 +1,6 @@
 package com.stardust.modernmywe.ui
 
-import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -8,18 +8,23 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.stardust.modernmywe.R
 import com.stardust.modernmywe.data.AddOn
@@ -42,88 +47,302 @@ fun InfoCard(title: String?, modifier: Modifier = Modifier, content: @Composable
     }
 }
 
+/** A small pill: the plan name, a chip, a quiet label. */
 @Composable
-fun LineCard(d: LineData) {
+fun Pill(text: String, bg: androidx.compose.ui.graphics.Color, ink: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier) {
+    Box(modifier.clip(RoundedCornerShape(50)).background(bg).padding(horizontal = 12.dp, vertical = 5.dp)) {
+        Body(text, 12f, ink, FontWeight.SemiBold)
+    }
+}
+
+/** The name of the plan, in the portal's own Arabic name when it sent one. */
+@Composable
+fun planName(d: LineData): String {
+    val plan = d.plan ?: return stringResource(R.string.no_plan)
+    val ar = plan.nameAr
+    val arabic = androidx.compose.ui.platform.LocalConfiguration.current.locales.get(0).language == "ar"
+    return if (arabic && !ar.isNullOrBlank()) ar else plan.name
+}
+
+/** The account row: the holder, the line, and the plan pill. The whole row opens the line picker. */
+@Composable
+fun AccountSummaryCard(d: LineData, onOpen: () -> Unit) {
     val c = appColors()
-    InfoCard(stringResource(R.string.section_line)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Body(d.number ?: "\u2014", 24f, c.ink, FontWeight.Bold)
-            Body(
-                "WE",
-                12f, c.blue, FontWeight.SemiBold,
-                Modifier.clip(RoundedCornerShape(50)).background(c.blueSoft).padding(horizontal = 12.dp, vertical = 5.dp),
-            )
-        }
-        d.plan?.let { plan ->
-            Spacer(Modifier.height(10.dp))
-            Body(plan.name, 15f, c.ink, FontWeight.Medium)
-            val renews = plan.renewalMillis?.let { stringResource(R.string.renews, fmtDayYear(it)) }.orEmpty()
-            val days = plan.daysToRenewal?.let { stringResource(R.string.in_days, it) }.orEmpty()
-            val renew = listOf(renews, days).filter { it.isNotEmpty() }.joinToString("  \u00B7  ")
-            if (renew.isNotEmpty()) {
-                Spacer(Modifier.height(4.dp))
-                Body(renew, 12f, c.sec)
+    val shape = RoundedCornerShape(24.dp)
+    Clickable(onClick = onOpen, modifier = Modifier.fillMaxWidth().clip(shape).background(c.card)) {
+        Row(
+            Modifier.fillMaxWidth().padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier.size(48.dp).clip(RoundedCornerShape(50)).background(c.fieldBg),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painterResource(Oui.contact),
+                    contentDescription = null,
+                    tint = c.sec,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Body(d.subscriberName ?: stringResource(R.string.account_default), 16f, c.ink, FontWeight.Bold)
+                Spacer(Modifier.height(2.dp))
+                Body(d.number ?: "\u2014", 13f, c.sec)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Pill(planName(d), c.primarySoft, c.primarySoftInk)
+                Spacer(Modifier.width(4.dp))
+                Icon(
+                    painterResource(Oui.back),
+                    contentDescription = null,
+                    tint = c.primarySoftInk,
+                    modifier = Modifier.size(14.dp).mirrorInRtl(),
+                )
             }
         }
     }
 }
 
-/** Remaining share of a tab, drawn from 12 o'clock clockwise. */
+/** The unit a tab's numbers are in, in the phone's language. */
+@Composable
+fun unitWord(tab: UnitTab): String {
+    val u = tab.measureUnit?.lowercase().orEmpty()
+    val name = tab.name.lowercase()
+    return when {
+        u.contains("gb") || u.contains("giga") || name.contains("internet") || name.contains("data") ->
+            stringResource(R.string.unit_gb)
+        u.contains("mb") || u.contains("mega") -> stringResource(R.string.unit_mb)
+        u.contains("min") || name.contains("minute") || name.contains("voice") -> stringResource(R.string.unit_min)
+        u.contains("sms") || name.contains("sms") || name.contains("message") -> stringResource(R.string.unit_sms)
+        else -> stringResource(R.string.unit_generic)
+    }
+}
+
+/**
+ * The current plan: a chip per consumption tab, the hero number, a pill progress bar, the renewal
+ * row and the two buttons the design puts under it.
+ */
+@Composable
+fun MainPackageCard(
+    d: LineData,
+    tabIndex: Int,
+    onSelectTab: (Int) -> Unit,
+    onManagePlan: () -> Unit,
+    onOtherSystems: () -> Unit,
+) {
+    val c = appColors()
+    val tab = d.units.getOrNull(tabIndex) ?: d.units.firstOrNull()
+    val shape = RoundedCornerShape(24.dp)
+    Column(Modifier.fillMaxWidth().cardShadow(shape).background(c.card, shape).padding(20.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Body(stringResource(R.string.current_plan), 13f, c.sec)
+            Pill(planName(d), c.primarySoft, c.primarySoftInk)
+        }
+        if (d.units.size > 1) {
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                d.units.forEachIndexed { i, u ->
+                    val active = i == tabIndex || (tabIndex !in d.units.indices && i == 0)
+                    Clickable(onClick = { onSelectTab(i) }) {
+                        Pill(
+                            u.name,
+                            if (active) c.primarySoft else c.fieldBg,
+                            if (active) c.primarySoftInk else c.sec,
+                        )
+                    }
+                }
+            }
+        }
+        if (tab != null) {
+            Spacer(Modifier.height(14.dp))
+            Row(verticalAlignment = Alignment.Bottom) {
+                Body(fmtNum(tab.remain), 38f, c.ink, FontWeight.ExtraBold)
+                Spacer(Modifier.width(8.dp))
+                Body(
+                    stringResource(R.string.remaining_of, fmtNum(tab.total)),
+                    14f, c.sec, FontWeight.Normal,
+                    Modifier.padding(bottom = 6.dp),
+                )
+            }
+            Spacer(Modifier.height(4.dp))
+            Body(unitWord(tab), 14f, c.sec)
+            Spacer(Modifier.height(12.dp))
+            ProgressBar(if (tab.total <= 0.0) 0f else (tab.remain / tab.total).toFloat().coerceIn(0f, 1f))
+            Spacer(Modifier.height(14.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                d.plan?.daysToRenewal?.let {
+                    Body(stringResource(R.string.days_to_renewal_short, it), 12f, c.sec)
+                } ?: Spacer(Modifier.width(1.dp))
+                d.plan?.renewalMillis?.let {
+                    Body(fmtDayYear(it), 13f, c.ink, FontWeight.SemiBold)
+                }
+            }
+        } else {
+            Spacer(Modifier.height(10.dp))
+            Body(stringResource(R.string.no_usage), 13f, c.sec)
+        }
+        Spacer(Modifier.height(16.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            PillButton(
+                text = stringResource(R.string.manage_plan),
+                onClick = onManagePlan,
+                modifier = Modifier.weight(1.2f),
+                primary = true,
+            )
+            PillButton(
+                text = stringResource(R.string.other_systems),
+                onClick = onOtherSystems,
+                modifier = Modifier.weight(1f),
+                primary = false,
+            )
+        }
+    }
+}
+
+/** The pill progress bar: a full track and a purple share. */
+@Composable
+fun ProgressBar(fraction: Float, height: androidx.compose.ui.unit.Dp = 10.dp) {
+    val c = appColors()
+    val f by animateFloatAsState(fraction.coerceIn(0f, 1f), label = "progress")
+    val shape = RoundedCornerShape(50)
+    Box(Modifier.fillMaxWidth().height(height).clip(shape).background(c.track)) {
+        Box(Modifier.fillMaxWidth(f).fillMaxSize().clip(shape).background(c.primary))
+    }
+}
+
+/** One capsule button: the primary action in purple, the secondary one on primarySoft. */
+@Composable
+fun PillButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    primary: Boolean = true,
+    height: androidx.compose.ui.unit.Dp = 48.dp,
+) {
+    val c = appColors()
+    val shape = RoundedCornerShape(50)
+    Clickable(
+        onClick = onClick,
+        modifier = modifier.clip(shape).background(if (primary) c.primary else c.primarySoft),
+    ) {
+        Box(Modifier.fillMaxWidth().height(height), contentAlignment = Alignment.Center) {
+            Body(text, 14f, if (primary) c.onPrimary else c.primarySoftInk, FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+fun BalanceCard(d: LineData, onRecharge: () -> Unit) {
+    val c = appColors()
+    val shape = RoundedCornerShape(24.dp)
+    Row(
+        Modifier.fillMaxWidth().cardShadow(shape).background(c.card, shape).padding(20.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Column {
+            Body(stringResource(R.string.my_balance), 13f, c.sec)
+            Spacer(Modifier.height(4.dp))
+            Row(verticalAlignment = Alignment.Bottom) {
+                Body(d.balanceEgp?.let { fmtMoney(it) } ?: "\u2014", 26f, c.ink, FontWeight.ExtraBold)
+                Spacer(Modifier.width(6.dp))
+                Body(stringResource(R.string.currency_egp), 14f, c.sec, FontWeight.Normal, Modifier.padding(bottom = 3.dp))
+            }
+        }
+        Clickable(onClick = onRecharge) {
+            Box(
+                Modifier.height(42.dp).clip(RoundedCornerShape(50)).background(c.primarySoft)
+                    .padding(horizontal = 24.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Body(stringResource(R.string.recharge), 14f, c.primarySoftInk, FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
+/** Three equal cards: extra packages, the recharge log, and the branch locator. */
+@Composable
+fun QuickServices(onExtra: () -> Unit, onLog: () -> Unit, onBranch: () -> Unit) {
+    val c = appColors()
+    Column(Modifier.fillMaxWidth()) {
+        Body(stringResource(R.string.quick_services), 19f, c.ink, FontWeight.Bold)
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            ServiceTile(stringResource(R.string.extra_packages), Oui.wifi, Modifier.weight(1f), onExtra)
+            ServiceTile(stringResource(R.string.recharge_log), Oui.document, Modifier.weight(1f), onLog)
+            ServiceTile(stringResource(R.string.branch_locator), Oui.share, Modifier.weight(1f), onBranch)
+        }
+    }
+}
+
+@Composable
+private fun ServiceTile(text: String, glyph: Int, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val c = appColors()
+    val shape = RoundedCornerShape(22.dp)
+    Clickable(onClick = onClick, modifier = modifier.clip(shape).background(c.card)) {
+        Column(
+            Modifier.fillMaxWidth().padding(vertical = 18.dp, horizontal = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(
+                Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(c.primarySoft),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painterResource(glyph),
+                    contentDescription = null,
+                    tint = c.primarySoftInk,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            Body(text, 12.5f, c.ink, FontWeight.Medium, align = TextAlign.Center)
+        }
+    }
+}
+
+/** One consumption tab as a card: the number, the unit, the bar, and what is used and left. */
 @Composable
 fun UnitsCard(tab: UnitTab, detailed: Boolean = false) {
     val c = appColors()
     val remainingFraction = if (tab.total <= 0.0) 0f else (tab.remain / tab.total).toFloat().coerceIn(0f, 1f)
     InfoCard(tab.name) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(104.dp), contentAlignment = Alignment.Center) {
-                Canvas(Modifier.size(104.dp)) { ring(156f, 156f, 312f, 36f, remainingFraction, c.blue, c.track) }
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Body(stringResource(R.string.percent_left, (remainingFraction * 100).toInt()), 19f, c.ink, FontWeight.Bold)
-                    Body(stringResource(R.string.left_label), 11f, c.ter)
-                }
-            }
-            Spacer(Modifier.width(18.dp))
-            Column(Modifier.weight(1f)) {
-                Body("${fmtNum(tab.remain)} ${stringResource(R.string.left_label)}", 24f, c.ink, FontWeight.Bold)
-                Spacer(Modifier.height(2.dp))
-                Body(stringResource(R.string.of_label, fmtNum(tab.total)), 13f, c.sec)
-                if (detailed) {
-                    Spacer(Modifier.height(2.dp))
-                    Body(stringResource(R.string.used_label, fmtNum(tab.used)), 13f, c.sec)
-                }
-                tab.expireMillis?.let {
-                    Spacer(Modifier.height(6.dp))
-                    Body(stringResource(R.string.expires, fmtDay(it)), 12f, c.ter)
-                }
-            }
+        Row(verticalAlignment = Alignment.Bottom) {
+            Body(fmtNum(tab.remain), 30f, c.ink, FontWeight.ExtraBold)
+            Spacer(Modifier.width(8.dp))
+            Body(unitWord(tab), 14f, c.sec, FontWeight.Normal, Modifier.padding(bottom = 4.dp))
         }
-    }
-}
-
-@Composable
-fun BalanceCard(d: LineData) {
-    val c = appColors()
-    InfoCard(stringResource(R.string.balance)) {
-        Body(d.balanceEgp?.let { "EGP ${fmtMoney(it)}" } ?: "\u2014", 26f, c.ink, FontWeight.Bold)
-        Spacer(Modifier.height(6.dp))
-        val last = d.recharges.firstOrNull()
-        Body(
-            last?.let { stringResource(R.string.last_recharge, fmtDayYear(it.atMillis), fmtMoney(it.amountEgp)) }
-                ?: stringResource(R.string.no_recent_recharge),
-            12f, c.ter,
-        )
+        Spacer(Modifier.height(10.dp))
+        ProgressBar(remainingFraction)
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Body(stringResource(R.string.of_label, fmtNum(tab.total)), 13f, c.sec)
+            if (detailed) Body(stringResource(R.string.used_label, fmtNum(tab.used)), 13f, c.sec)
+            else Body(stringResource(R.string.percent_left, (remainingFraction * 100).toInt()), 13f, c.primary, FontWeight.SemiBold)
+        }
+        tab.expireMillis?.let {
+            Spacer(Modifier.height(6.dp))
+            Body(stringResource(R.string.expires, fmtDay(it)), 12f, c.ter)
+        }
     }
 }
 
 @Composable
 fun AddOnsCard(addOns: List<AddOn>) {
     val c = appColors()
-    InfoCard(stringResource(R.string.add_ons)) {
+    InfoCard(stringResource(R.string.active_add_ons)) {
         addOns.forEachIndexed { i, a ->
-            if (i > 0) Spacer(Modifier.height(14.dp))
+            if (i > 0) {
+                Spacer(Modifier.height(10.dp))
+                Box(Modifier.fillMaxWidth().height(1.dp).background(c.divider))
+                Spacer(Modifier.height(10.dp))
+            }
             Body(a.name, 15f, c.ink, FontWeight.SemiBold)
             val expires = a.expiryMillis?.let { stringResource(R.string.expires, fmtDay(it)) }.orEmpty()
-            val price = a.priceEgp?.let { "EGP ${fmtMoney(it)}" }.orEmpty()
+            val price = a.priceEgp?.let { "${fmtMoney(it)} ${stringResource(R.string.currency_egp)}" }.orEmpty()
             val sub = listOf(expires, price).filter { it.isNotEmpty() }.joinToString("  \u00B7  ")
             if (sub.isNotEmpty()) {
                 Spacer(Modifier.height(2.dp))
@@ -141,11 +360,17 @@ fun RechargesCard(d: LineData, limit: Int = 10) {
             Body(stringResource(R.string.no_recharges), 13f, c.sec)
         }
         d.recharges.take(limit).forEachIndexed { i, r ->
-            if (i > 0) Spacer(Modifier.height(14.dp))
+            if (i > 0) {
+                Spacer(Modifier.height(10.dp))
+                Box(Modifier.fillMaxWidth().height(1.dp).background(c.divider))
+                Spacer(Modifier.height(10.dp))
+            }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) {
                     Body(fmtDayYear(r.atMillis), 14f, c.ink, FontWeight.SemiBold)
-                    r.balanceAfterEgp?.let { Body(stringResource(R.string.balance_after, fmtMoney(it)), 11f, c.ter) }
+                    r.balanceAfterEgp?.let {
+                        Body(stringResource(R.string.balance_after, fmtMoney(it)), 11f, c.ter)
+                    }
                 }
                 Spacer(Modifier.width(8.dp))
                 Body(stringResource(R.string.amount_added, fmtMoney(r.amountEgp)), 14f, c.green, FontWeight.SemiBold)
@@ -153,3 +378,63 @@ fun RechargesCard(d: LineData, limit: Int = 10) {
         }
     }
 }
+
+/** A grouped menu: one card, 1 dp dividers, 60 dp rows with an icon tile and a chevron. */
+@Composable
+fun GroupedMenuCard(title: String, rows: List<MenuRow>) {
+    val c = appColors()
+    val shape = RoundedCornerShape(24.dp)
+    Column(Modifier.fillMaxWidth()) {
+        Body(title, 13f, c.sec, FontWeight.Medium, Modifier.padding(start = 6.dp, bottom = 8.dp))
+        Column(Modifier.fillMaxWidth().clip(shape).background(c.card)) {
+            rows.forEachIndexed { i, row ->
+                if (i > 0) Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(1.dp).background(c.divider))
+                Clickable(onClick = row.onClick, modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(c.fieldBg),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                painterResource(row.glyph),
+                                contentDescription = null,
+                                tint = if (row.danger) c.red else c.sec,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                        Spacer(Modifier.width(14.dp))
+                        Column(Modifier.weight(1f)) {
+                            Body(row.title, 15f, if (row.danger) c.red else c.ink, FontWeight.SemiBold)
+                            row.subtitle?.let {
+                                Spacer(Modifier.height(2.dp))
+                                Body(it, 12f, c.sec)
+                            }
+                        }
+                        if (row.trailing != null) {
+                            Body(row.trailing, 13f, c.sec)
+                        } else {
+                            Icon(
+                                painterResource(Oui.back),
+                                contentDescription = null,
+                                tint = c.ter,
+                                modifier = Modifier.size(16.dp).mirrorInRtl(),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+data class MenuRow(
+    val title: String,
+    val glyph: Int,
+    val onClick: () -> Unit,
+    val subtitle: String? = null,
+    val trailing: String? = null,
+    val danger: Boolean = false,
+)

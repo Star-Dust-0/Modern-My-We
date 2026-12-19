@@ -34,11 +34,13 @@ object LineCache {
         val root = JSONObject()
         root.put("at", atMillis)
         d.number?.let { root.put("number", it) }
+        d.subscriberName?.let { root.put("subscriber", it) }
         d.balanceEgp?.let { root.put("balance", it) }
         root.put("lineCount", d.lineCount)
         d.plan?.let { p ->
             val o = JSONObject()
             o.put("name", p.name)
+            p.nameAr?.let { o.put("nameAr", it) }
             p.renewalMillis?.let { o.put("renewal", it) }
             p.daysToRenewal?.let { o.put("days", it) }
             root.put("plan", o)
@@ -51,6 +53,7 @@ object LineCache {
             val o = JSONObject()
             o.put("name", u.name)
             u.offeringName?.let { o.put("offering", it) }
+            u.measureUnit?.let { o.put("unit", it) }
             o.put("total", u.total)
             o.put("used", u.used)
             o.put("remain", u.remain)
@@ -71,6 +74,7 @@ object LineCache {
         d.addOns.forEach { a ->
             val o = JSONObject()
             o.put("name", a.name)
+            a.nameAr?.let { o.put("nameAr", it) }
             a.expiryMillis?.let { o.put("expire", it) }
             a.priceEgp?.let { o.put("price", it) }
             addOns.put(o)
@@ -89,6 +93,7 @@ object LineCache {
                 it.optString("name", "Plan"),
                 if (it.has("renewal")) it.optLong("renewal") else null,
                 if (it.has("days")) it.optInt("days") else null,
+                it.optString("nameAr").takeIf { v -> v.isNotBlank() },
             )
         }
         val linesArr = root.optJSONArray("lines")
@@ -108,6 +113,7 @@ object LineCache {
                 o.optDouble("used", 0.0),
                 o.optDouble("remain", 0.0),
                 if (o.has("expire")) o.optLong("expire") else null,
+                o.optString("unit").takeIf { v -> v.isNotBlank() },
             )
         }
         val recArr = root.optJSONArray("recharges")
@@ -128,6 +134,7 @@ object LineCache {
                 o.optString("name", "Add-on"),
                 if (o.has("expire")) o.optLong("expire") else null,
                 if (o.has("price")) o.optDouble("price") else null,
+                o.optString("nameAr").takeIf { v -> v.isNotBlank() },
             )
         }
         return CachedLine(
@@ -140,6 +147,7 @@ object LineCache {
                 addOns = addOns,
                 lineCount = root.optInt("lineCount", lines.size.coerceAtLeast(1)),
                 lines = lines,
+                subscriberName = root.optString("subscriber").takeIf { v -> v.isNotBlank() },
             ),
             at,
         )

@@ -42,7 +42,7 @@ fun AccountScreen(
         }
         Spacer(Modifier.height(12.dp))
 
-        LineCard(d)
+        AccountSummaryCard(d) { }
         Spacer(Modifier.height(CardGap))
 
         if (d.lines.size > 1) {

@@ -8,15 +8,29 @@ data class UnitTab(
     val used: Double,
     val remain: Double,
     val expireMillis: Long?,
+    /** The unit the portal's own numbers are in, when it named one. */
+    val measureUnit: String? = null,
 ) {
     val fractionUsed: Float get() = if (total <= 0.0) 0f else (used / total).toFloat().coerceIn(0f, 1f)
 }
 
 data class Recharge(val amountEgp: Double, val atMillis: Long, val balanceAfterEgp: Double?)
 
-data class AddOn(val name: String, val expiryMillis: Long?, val priceEgp: Double?)
+data class AddOn(
+    val name: String,
+    val expiryMillis: Long?,
+    val priceEgp: Double?,
+    /** The portal's own Arabic name, when it sent one. */
+    val nameAr: String? = null,
+)
 
-data class Plan(val name: String, val renewalMillis: Long?, val daysToRenewal: Int?)
+data class Plan(
+    val name: String,
+    val renewalMillis: Long?,
+    val daysToRenewal: Int?,
+    /** The portal's own Arabic name, when it sent one. */
+    val nameAr: String? = null,
+)
 
 /** One line the portal reports on this account. */
 data class LineRef(val number: String)
@@ -30,4 +44,6 @@ data class LineData(
     val addOns: List<AddOn> = emptyList(),
     val lineCount: Int = 1,
     val lines: List<LineRef> = emptyList(),
+    /** The account holder's name, when a portal response carried it. */
+    val subscriberName: String? = null,
 )

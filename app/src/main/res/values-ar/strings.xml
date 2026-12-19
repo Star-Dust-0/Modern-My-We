@@ -12,13 +12,15 @@
     <string name="create_account">تسجيل حساب جديد</string>
     <string name="disclaimer">تطبيق غير رسمي. بيانات الدخول بتروح لـ WE بس، والتطبيق بيقرأ حسابك ومش بيعدل فيه.</string>
     <string name="sign_in_busy">جاري الدخول…</string>
+    <string name="opening_title">بيفتح حسابك</string>
+    <string name="cancel_sign_in">إلغاء</string>
     <string name="sign_in_subtitle">سجّل الدخول على خطك</string>
     <string name="unlock_subtitle">افتح علشان تشوف خطك</string>
     <string name="section_line">الخط</string>
     <string name="section_password">كلمة المرور</string>
     <string name="section_service_type">نوع الخدمة</string>
     <string name="reading_service_types">بيقرأ أنواع الخدمة من الموقع…</string>
-    <string name="service_type_hint">اختار الخدمة اللي الرقم عليها</string>
+    <string name="service_type_hint">اختار نوع الخدمة</string>
     <string name="err_choose_type">اختار نوع الخدمة اللي الخط عليها.</string>
     <string name="section_verification">التحقق</string>
     <string name="service_number">رقم الخدمة</string>

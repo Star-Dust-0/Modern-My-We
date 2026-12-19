@@ -32,6 +32,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.CircularProgressIndicator
 import androidx.compose.material.Icon
+import androidx.compose.material.LinearProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -72,6 +73,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import com.stardust.modernmywe.R
+import com.stardust.modernmywe.portal.LineKind
+import com.stardust.modernmywe.portal.ServiceNumbers
 import com.stardust.modernmywe.portal.WorkStage
 
 /**
@@ -105,6 +108,10 @@ fun LoginScreen(
     val passwordFocus = remember { FocusRequester() }
     var passwordVisible by remember { mutableStateOf(false) }
     var sheetOpen by remember { mutableStateOf(false) }
+    // What the number can tell before anything is sent: a mobile has no service type at all, a
+    // landline is asked for one, and a number that is still too short is asked for nothing.
+    val kind = remember(number) { ServiceNumbers.kind(number) }
+    val showsServiceType = kind == LineKind.Landline && (serviceTypes.isNotEmpty() || readingTypes)
 
     Column(
         Modifier
@@ -123,7 +130,10 @@ fun LoginScreen(
         Spacer(Modifier.height(6.dp))
         Body(stringResource(R.string.login_subtitle), 14f, c.sec)
 
-        Spacer(Modifier.height(24.dp))
+        // One column, one order: the number, then the service type the portal asks of a landline,
+        // then the password. The gaps are the same on every path, so the form does not jump when
+        // the service-type row arrives.
+        Spacer(Modifier.height(26.dp))
         FieldLabel(stringResource(R.string.label_service_number))
         Spacer(Modifier.height(8.dp))
         LoginField(
@@ -132,13 +142,13 @@ fun LoginScreen(
             keyboard = KeyboardType.Phone,
             imeAction = ImeAction.Next,
             onChange = onNumber,
-            onNext = { passwordFocus.requestFocus() },
+            onNext = { if (showsServiceType) sheetOpen = true else passwordFocus.requestFocus() },
             onDone = onSubmit,
             ltr = true,
         )
 
-        if (serviceTypes.isNotEmpty() || readingTypes) {
-            Spacer(Modifier.height(16.dp))
+        if (showsServiceType) {
+            Spacer(Modifier.height(14.dp))
             FieldLabel(stringResource(R.string.section_service_type))
             Spacer(Modifier.height(8.dp))
             ServiceTypeSelector(
@@ -197,16 +207,11 @@ fun LoginScreen(
         }
 
         if (errorMessage != null) {
-            Spacer(Modifier.height(16.dp))
-            Box(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.errorBg)
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-            ) {
-                Body(errorMessage, 13f, c.errorInk, FontWeight.Medium)
-            }
+            Spacer(Modifier.height(14.dp))
+            ErrorBox(errorMessage)
         }
 
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(20.dp))
         PrimaryCta(
             text = stringResource(if (busy) R.string.sign_in_busy else R.string.sign_in),
             enabled = !busy,
@@ -214,11 +219,15 @@ fun LoginScreen(
             spinner = busy,
         )
 
-        Spacer(Modifier.height(18.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        Spacer(Modifier.height(8.dp))
+        Row(
+            Modifier.fillMaxWidth().padding(vertical = 6.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Body(stringResource(R.string.no_account), 14f, c.sec)
             Clickable(onClick = onRegister, role = Role.Button) {
-                Box(Modifier.padding(horizontal = 2.dp, vertical = 6.dp)) {
+                Box(Modifier.height(48.dp).padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
                     Body(stringResource(R.string.create_account), 14f, c.primary, FontWeight.Bold)
                 }
             }
@@ -254,6 +263,80 @@ fun LoginScreen(
             },
             onDismiss = { sheetOpen = false },
         )
+    }
+}
+
+/** One failure line, directly under the fields it is about, with the same shape everywhere. */
+@Composable
+private fun ErrorBox(message: String) {
+    val c = appColors()
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.errorBg)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Icon(
+            painterResource(Oui.error),
+            contentDescription = null,
+            tint = c.errorInk,
+            modifier = Modifier.size(18.dp),
+        )
+        Spacer(Modifier.width(10.dp))
+        Body(message, 13f, c.errorInk, FontWeight.Medium, Modifier.weight(1f))
+    }
+}
+
+/**
+ * What the screen shows from the moment Sign in is pressed until the portal answers.
+ *
+ * The form goes at once instead of sitting there with a spinner on its button: the line under the
+ * title says what the app is doing right now, so the wait reads as work rather than as a hang.
+ */
+@Composable
+fun OpeningScreen(stage: WorkStage, number: String, onCancel: () -> Unit) {
+    val c = appColors()
+    Column(
+        Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 22.dp),
+    ) {
+        Spacer(Modifier.height(18.dp))
+        BrandRow()
+        Column(
+            Modifier.fillMaxWidth().weight(1f),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(
+                Modifier.size(76.dp).clip(CircleShape).background(c.primary),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painterResource(R.drawable.ic_we_mark),
+                    contentDescription = null,
+                    tint = c.onPrimary,
+                    modifier = Modifier.size(46.dp),
+                )
+            }
+            Spacer(Modifier.height(22.dp))
+            Body(stringResource(R.string.opening_title), 20f, c.ink, FontWeight.Bold, align = TextAlign.Center)
+            Spacer(Modifier.height(8.dp))
+            Body(stageText(stage), 14f, c.sec, align = TextAlign.Center)
+            Spacer(Modifier.height(18.dp))
+            LinearProgressIndicator(
+                modifier = Modifier.width(140.dp).height(4.dp).clip(RoundedCornerShape(2.dp)),
+                color = c.primary,
+                backgroundColor = c.track,
+            )
+            if (number.isNotBlank()) {
+                Spacer(Modifier.height(10.dp))
+                Body(number, 15f, c.ink, FontWeight.SemiBold, align = TextAlign.Center)
+            }
+        }
+        Clickable(onClick = onCancel, role = Role.Button, modifier = Modifier.fillMaxWidth()) {
+            Box(Modifier.fillMaxWidth().padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
+                Body(stringResource(R.string.cancel_sign_in), 14f, c.sec, FontWeight.Medium)
+            }
+        }
+        Spacer(Modifier.height(10.dp))
     }
 }
 
@@ -398,6 +481,7 @@ private fun ServiceTypeSelector(selected: String?, reading: Boolean, onOpen: () 
                 if (selected == null) c.sec else c.ink,
                 FontWeight.SemiBold,
                 Modifier.weight(1f),
+                maxLines = 1,
             )
             if (!reading) {
                 Spacer(Modifier.width(12.dp))

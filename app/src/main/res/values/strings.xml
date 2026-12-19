@@ -14,6 +14,8 @@
     <string name="create_account">Create a new account</string>
     <string name="disclaimer">Unofficial app. Your sign-in goes to WE only, and the app reads your account without changing anything in it.</string>
     <string name="sign_in_busy">Signing in…</string>
+    <string name="opening_title">Opening your account</string>
+    <string name="cancel_sign_in">Cancel</string>
     <string name="sign_in_subtitle">Sign in to your line</string>
     <string name="unlock_subtitle">Unlock to see your line</string>
     <string name="section_line">Line</string>
@@ -21,7 +23,7 @@
     <string name="section_verification">Verification</string>
     <string name="section_service_type">Service type</string>
     <string name="reading_service_types">Reading the service types from my.te.eg…</string>
-    <string name="service_type_hint">Choose the service this number is on</string>
+    <string name="service_type_hint">Choose the service type</string>
     <string name="err_choose_type">Choose the service type this line is on.</string>
     <string name="service_number">Service number</string>
     <string name="password_label">Password</string>

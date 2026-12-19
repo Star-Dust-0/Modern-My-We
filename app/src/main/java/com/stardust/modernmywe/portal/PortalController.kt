@@ -337,45 +337,30 @@ class PortalController(private val bridge: PortalBridge) {
         try { JSONObject(eval(LoginJs.FORM)).optBoolean("form") } catch (e: Exception) { false }
 
     /**
-     * Types the number into the portal's own page and reports the service types it offers, as soon
-     * as it offers them. The page is a large app on a phone connection, so this keeps listening
-     * instead of deciding after one look, and it loads the page itself when it is not up yet.
+     * The service types the portal's own page offers for this number, in its own words and order.
+     *
+     * Only ever asked for a landline: a mobile's form has no such list at all, and asking anyway is
+     * what once put a line picker's numbers in the sheet. An empty list means the page offered none,
+     * and the sign-in then carries on with the number alone. Nothing is guessed and nothing is
+     * hardcoded: the page owns its own list.
      */
-    suspend fun watchServiceTypes(number: String, onTypes: (List<String>) -> Unit): List<String> {
+    suspend fun serviceTypesFor(number: String): List<String> {
         val w = awaitPage(PAGE_MS) ?: return emptyList()
         if (!formReady()) {
             w.loadUrl(PortalHooks.HOME)
-            if (!waitFor(STEP_MS) { formReady() }) {
-                Log.i(TAG, "watch: the form never appeared")
+            if (!waitFor(FORM_WAIT_MS) { formReady() }) {
+                Log.i(TAG, "service types: the sign-in form never appeared")
                 return emptyList()
             }
         }
         val typed = try { JSONObject(eval(LoginJs.setNumber(number))) } catch (e: Exception) { null }
         if (typed?.optBoolean("form") != true) {
-            Log.i(TAG, "watch: no service-number input on the page")
+            Log.i(TAG, "service types: the page has no service-number field")
             return emptyList()
         }
-        val started = System.currentTimeMillis()
-        var formSince = 0L
-        while (System.currentTimeMillis() - started < SERVICE_WATCH_MS) {
-            val options = readServiceTypes(WATCH_FIND_MS)
-            if (options.isNotEmpty()) {
-                Log.i(TAG, "watch: ${options.size} service types after ${System.currentTimeMillis() - started} ms")
-                onTypes(options)
-                return options
-            }
-            if (formSince == 0L && formReady()) formSince = System.currentTimeMillis()
-            // A mobile line never gets a selector. Once the form has been up for a while without
-            // one, this is answered - not still reading - so the card clears and he can sign in.
-            if (formSince > 0 && System.currentTimeMillis() - formSince > SERVICE_NO_TYPE_MS) {
-                Log.i(TAG, "watch: this line has no service type")
-                onTypes(emptyList())
-                return emptyList()
-            }
-            delay(WATCH_STEP_MS)
-        }
-        Log.i(TAG, "watch: the page offered no service types in $SERVICE_WATCH_MS ms")
-        return emptyList()
+        val options = readServiceTypes()
+        Log.i(TAG, "service types: ${options.size} offered for the number")
+        return options
     }
 
     /**
@@ -518,17 +503,7 @@ class PortalController(private val bridge: PortalBridge) {
         private const val SERVICE_MS = 3_000L
 
         /** How long the page may take to render its service-type selector after the number. */
-        private const val SERVICE_FIND_MS = 8_000L
-
-        /** How long the app keeps listening for that selector on a slow phone connection. */
-        private const val SERVICE_WATCH_MS = 45_000L
-
-        /** Inside the watch the selector is polled, so one look does not need the long budget. */
-        private const val WATCH_FIND_MS = 3_000L
-        private const val WATCH_STEP_MS = 2_000L
-
-        /** How long a settled form may show no service-type selector before the line is a mobile. */
-        private const val SERVICE_NO_TYPE_MS = 5_000L
+        private const val SERVICE_FIND_MS = 10_000L
 
         /** How long the app waits for the page's own verification picture. */
         private const val CAPTCHA_WAIT_MS = 12_000L

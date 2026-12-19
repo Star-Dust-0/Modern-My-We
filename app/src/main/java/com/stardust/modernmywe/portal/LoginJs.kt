@@ -28,6 +28,9 @@ object LoginJs {
   function findNumber() {
     var u = document.getElementById('login_loginid_input_01');
     if (u) return u;
+    // A renamed field, but only inside the form that also holds the password: a page that is not
+    // the sign-in page can never hand back a field for the app to type a number into.
+    if (!findPassword()) return null;
     var ins = document.querySelectorAll('input');
     for (var i = 0; i < ins.length; i++) {
       var s = words(ins[i]);
@@ -45,24 +48,38 @@ object LoginJs {
     for (var i = 0; i < ins.length; i++) { if (vis(ins[i]) && ins[i].type === 'password') return ins[i]; }
     return null;
   }
-  /** The service-type selector the page shows for a line that is not a mobile number. */
-  function labelled(e) {
-    var t = (e.innerText || '') + ' ' + (e.getAttribute('aria-label') || '') + ' ' + (e.placeholder || '');
-    if (/service\s*type|\u0646\u0648\u0639\s*\u0627\u0644\u062e\u062f\u0645\u0629/i.test(t)) return true;
-    var item = e.closest ? e.closest('.ant-form-item') : null;
-    return !!(item && /service\s*type|\u0646\u0648\u0639\s*\u0627\u0644\u062e\u062f\u0645\u0629/i.test(item.innerText || ''));
+  /**
+   * The sign-in page's own service-type control, and nothing else on the page.
+   *
+   * It is found by the name the page gives it, then by the words beside it. There is no "whatever
+   * select is on the page" fallback: a signed-in page carries a line picker full of line numbers,
+   * and reading that as a service type is how the sheet once offered two phone numbers instead of
+   * WE OneHome, LandLine and Internet.
+   */
+  function findServiceInput() {
+    var byId = document.getElementById('login_input_type_01');
+    if (byId && byId.getAttribute('role') === 'combobox') return byId;
+    var items = document.querySelectorAll('.ant-form-item');
+    for (var i = 0; i < items.length; i++) {
+      if (!/service\s*type|\u0646\u0648\u0639\s*\u0627\u0644\u062e\u062f\u0645\u0629/i.test(items[i].innerText || '')) continue;
+      var c = items[i].querySelector('input[role=combobox]');
+      if (c) return c;
+    }
+    return null;
   }
   function findService() {
-    var all = document.querySelectorAll('.ant-select, [role=combobox], select');
-    var first = null;
-    for (var i = 0; i < all.length; i++) {
-      if (!vis(all[i])) continue;
-      var s = words(all[i]);
-      if (s.indexOf('password') !== -1 || s.indexOf('\u0643\u0644\u0645\u0629') !== -1) continue;
-      if (labelled(all[i])) return all[i];
-      if (!first) first = all[i];
-    }
-    return first;
+    var i = findServiceInput();
+    return i ? (i.closest('.ant-select') || i.parentElement) : null;
+  }
+  /** The open list that belongs to that control, through the id the page itself gives it. */
+  function findServiceDropdown() {
+    var i = findServiceInput();
+    if (!i) return null;
+    var id = i.getAttribute('aria-owns') || i.getAttribute('aria-controls');
+    if (!id) return null;
+    var list = document.getElementById(id);
+    var dd = list ? list.closest('.ant-select-dropdown') : null;
+    return dd && vis(dd) ? dd : null;
   }
   function setv(el, v) {
     if (!el) return false;
@@ -153,7 +170,7 @@ $NUMBER_INPUT
 (function () {
 $NUMBER_INPUT
   var sel = findService();
-  return JSON.stringify({ found: !!sel, current: sel ? (sel.innerText || '').trim().slice(0, 80) : '' });
+  return JSON.stringify({ found: !!findServiceInput(), current: sel ? (sel.innerText || '').trim().slice(0, 80) : '' });
 })()
 """.trimIndent()
 
@@ -187,6 +204,7 @@ $NUMBER_INPUT
      */
     val SERVICE_READ = """
 (function () {
+$NUMBER_INPUT
   function vis(e) {
     if (!e) return false;
     if (e.offsetParent) return true;
@@ -198,15 +216,12 @@ $NUMBER_INPUT
     if (!t || seen[t]) return;
     seen[t] = 1; out.push(t);
   }
-  var opts = document.querySelectorAll('.ant-select-item-option, .ant-select-dropdown li, [role=option]');
+  // Only the list that belongs to the service-type control. The page also keeps a hidden listbox
+  // of its own codes (CONVERGENT, FV), and other pages keep dropdowns full of line numbers;
+  // neither of those is a service type.
+  var dd = findServiceDropdown();
+  var opts = dd ? dd.querySelectorAll('.ant-select-item-option') : [];
   for (var i = 0; i < opts.length; i++) { if (vis(opts[i])) add(opts[i].innerText); }
-  if (!out.length) {
-    var sels = document.querySelectorAll('select');
-    for (var j = 0; j < sels.length; j++) {
-      if (!vis(sels[j])) continue;
-      for (var k = 0; k < sels[j].options.length; k++) add(sels[j].options[k].text);
-    }
-  }
   return JSON.stringify({ options: out });
 })()
 """.trimIndent()
@@ -214,31 +229,21 @@ $NUMBER_INPUT
     /** Picks the option whose own words the user chose, then closes the list. */
     fun serviceChoose(label: String): String = """
 (function () {
+$NUMBER_INPUT
   function vis(e) {
     if (!e) return false;
     if (e.offsetParent) return true;
     return !!(e.getClientRects && e.getClientRects().length);
   }
   var want = ${q(label)}.replace(/\s+/g, ' ').trim();
-  var opts = document.querySelectorAll('.ant-select-item-option, .ant-select-dropdown li, [role=option]');
+  var dd = findServiceDropdown();
+  var opts = dd ? dd.querySelectorAll('.ant-select-item-option') : [];
   for (var i = 0; i < opts.length; i++) {
     if (!vis(opts[i])) continue;
     var t = (opts[i].innerText || '').replace(/\s+/g, ' ').trim();
     if (t === want || t.indexOf(want) !== -1) {
       opts[i].click();
       return JSON.stringify({ picked: true, text: t });
-    }
-  }
-  var sels = document.querySelectorAll('select');
-  for (var j = 0; j < sels.length; j++) {
-    if (!vis(sels[j])) continue;
-    for (var k = 0; k < sels[j].options.length; k++) {
-      var s = (sels[j].options[k].text || '').replace(/\s+/g, ' ').trim();
-      if (s === want || s.indexOf(want) !== -1) {
-        sels[j].selectedIndex = k;
-        sels[j].dispatchEvent(new Event('change', { bubbles: true }));
-        return JSON.stringify({ picked: true, text: s });
-      }
     }
   }
   return JSON.stringify({ picked: false });

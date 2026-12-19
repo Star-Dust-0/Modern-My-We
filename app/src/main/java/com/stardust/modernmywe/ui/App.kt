@@ -204,6 +204,12 @@ private fun AppContent(launch: Launch, dark: Boolean, vm: AppViewModel, s: AppUi
                     }
                 }
 
+                s.phase == AppPhase.Working -> OpeningScreen(
+                    stage = s.stage,
+                    number = s.number,
+                    onCancel = { vm.cancelSignIn() },
+                )
+
                 s.phase == AppPhase.Locked -> UnlockScreen(
                     busy = s.busy,
                     error = s.error,

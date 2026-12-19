@@ -9,12 +9,15 @@ import androidx.lifecycle.viewModelScope
 import com.stardust.modernmywe.R
 import com.stardust.modernmywe.data.LineCache
 import com.stardust.modernmywe.demo.Demos
+import com.stardust.modernmywe.portal.LineKind
 import com.stardust.modernmywe.portal.PortalBridge
 import com.stardust.modernmywe.portal.PortalController
 import com.stardust.modernmywe.portal.PortalError
 import com.stardust.modernmywe.portal.PortalHooks
 import com.stardust.modernmywe.portal.PortalParser
 import com.stardust.modernmywe.portal.PortalResult
+import com.stardust.modernmywe.portal.ServiceNumbers
+import com.stardust.modernmywe.portal.WorkStage
 import com.stardust.modernmywe.security.Unlock
 import com.stardust.modernmywe.security.Vault
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,7 +26,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import javax.crypto.Cipher
 
@@ -77,6 +82,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private var session: Creds? = null
     private var pendingSave: Creds? = null
     private var rechargeRequested = false
+
+    /** The attempt in flight, so the user can stop waiting for the portal. */
+    private var attempt: Job? = null
 
     init {
         // Every response the portal's own page receives is parsed here; the screens only read the result.
@@ -160,7 +168,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             _state.update {
                 it.copy(
                     phase = when (launch.screen) {
-                        "login", "login_error", "login_landline", "login_busy" -> AppPhase.Login
+                        "login", "login_error", "login_landline" -> AppPhase.Login
+                        "login_busy" -> AppPhase.Working
                         "unlock" -> AppPhase.Locked
                         else -> AppPhase.Ready
                     },
@@ -263,37 +272,63 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             submitCode()
             return
         }
-        if (s.number.isBlank() || s.password.isBlank()) {
+        val number = ServiceNumbers.digits(s.number)
+        if (number.isBlank() || s.password.isBlank()) {
             _state.update { it.copy(error = AppError(AppErrorKind.MissingCredentials)) }
             return
         }
-        // Mobiles are 11 digits, landlines 8 or 9; anything in that range is the portal's to judge.
-        val digits = s.number.filter { it.isDigit() }
-        if (digits.length !in 8..11) {
+        // A landline is eight to ten digits, a mobile eleven starting 01; the portal judges the
+        // rest, but a number that cannot be either is named here instead of being sent.
+        if (!ServiceNumbers.complete(number)) {
             _state.update { it.copy(error = AppError(AppErrorKind.InvalidNumber)) }
             return
         }
-        val creds = Creds(s.number, s.password, s.serviceType)
+        // The page offered a list for this landline, so one of its own choices has to be picked
+        // before the password is sent: a wrong type would sign in to the wrong service.
+        if (s.serviceTypes.isNotEmpty() && s.serviceType == null) {
+            _state.update { it.copy(error = AppError(AppErrorKind.ChooseServiceType)) }
+            return
+        }
+        val creds = Creds(number, s.password, s.serviceType)
         // "Remember me" is the only thing that may put the sign-in behind the fingerprint; with it
         // off, nothing is saved and the next launch asks for the password again.
         pendingSave = if (s.rememberMe) creds else null
-        signIn(creds, s.serviceType)
+        signIn(creds)
     }
 
+    /**
+     * Runs one attempt. The form leaves the screen before this starts and only comes back with
+     * something the user can read: the account, the verification picture, or a named failure. A
+     * page that throws mid-attempt is reported too, so nothing can end in a silent idle.
+     */
     private fun signIn(creds: Creds, serviceType: String? = creds.serviceType) {
         // The background read stops here: the sign-in drives the same page, and two hands on one
         // form would fight over it.
         typeWatch?.cancel()
         typeWatch = null
         session = creds
-        _state.update { it.copy(busy = true, error = null, captcha = null, code = "") }
-        viewModelScope.launch {
-            applyResult(
+        _state.update {
+            it.copy(
+                phase = AppPhase.Working,
+                busy = true,
+                error = null,
+                captcha = null,
+                code = "",
+                stage = WorkStage.SigningIn,
+                serviceType = serviceType,
+            )
+        }
+        attempt = viewModelScope.launch {
+            val result = try {
                 controller.signIn(
                     creds.number, creds.password, serviceType,
-                    lookForServiceTypes = !isMobileLine(creds.number),
-                ),
-            )
+                    lookForServiceTypes = ServiceNumbers.kind(creds.number) == LineKind.Landline,
+                )
+            } catch (e: Exception) {
+                android.util.Log.i("MMW", "the attempt ended in an exception", e)
+                PortalResult.Failed(PortalError.NoAnswer)
+            }
+            applyResult(result)
         }
     }
 
@@ -311,11 +346,38 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun applyResult(result: PortalResult) {
+    /** Stops waiting for the portal and puts the form back exactly as it was typed. */
+    fun cancelSignIn() {
+        attempt?.cancel()
+        attempt = null
+        if (_state.value.phase != AppPhase.Working) return
+        _state.update {
+            it.copy(phase = AppPhase.Login, busy = false, stage = WorkStage.Idle, error = null)
+        }
+    }
+
+    private suspend fun applyResult(result: PortalResult) {
         when (result) {
             is PortalResult.Ready -> {
+                // The portal accepted. Its answers are parsed off the responses it already sent, and
+                // the screen stays on "opening your account" until the line is really there. Without
+                // that wait a parse that came back empty put the sign-in form back with no word said.
+                val data = _state.value.lineData
+                    ?: withTimeoutOrNull(DATA_WAIT_MS) { state.first { it.lineData != null }.lineData }
+                if (data == null) {
+                    _state.update {
+                        it.copy(
+                            phase = AppPhase.Login, busy = false, stage = WorkStage.Idle,
+                            error = AppError(AppErrorKind.NoAnswer),
+                        )
+                    }
+                    return
+                }
                 _state.update {
-                    it.copy(phase = AppPhase.Ready, busy = false, error = null, captcha = null, code = "", password = "")
+                    it.copy(
+                        phase = AppPhase.Ready, busy = false, stage = WorkStage.Idle,
+                        error = null, captcha = null, code = "", password = "",
+                    )
                 }
                 pendingSave?.let { creds ->
                     pendingSave = null
@@ -323,13 +385,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             is PortalResult.NeedsCaptcha -> _state.update {
-                it.copy(phase = AppPhase.Login, busy = false, captcha = result.image?.let { b -> CaptchaData(b) }, code = "")
+                it.copy(phase = AppPhase.Login, busy = false, stage = WorkStage.Idle, captcha = result.image?.let { b -> CaptchaData(b) }, code = "")
             }
             is PortalResult.NeedsServiceType -> _state.update {
                 // The page asked which service this number is; its own list is what the user sees.
                 val keep = it.serviceType?.takeIf { v -> result.options.any { o -> o == v } }
                 it.copy(
-                    phase = AppPhase.Login, busy = false, serviceTypes = result.options,
+                    phase = AppPhase.Login, busy = false, stage = WorkStage.Idle,
+                    serviceTypes = result.options,
                     serviceType = keep, error = if (keep == null) AppError(AppErrorKind.ChooseServiceType) else null,
                 )
             }
@@ -338,11 +401,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 if (result.error == PortalError.PortalChanged) {
                     // The page no longer offers the form this app knows how to fill: show it instead.
                     controller.openSite()
-                    _state.update { it.copy(phase = AppPhase.Login, busy = false, showSite = true, error = error, note = AppNote.PortalChanged) }
+                    _state.update { it.copy(phase = AppPhase.Login, busy = false, stage = WorkStage.Idle, showSite = true, error = error, note = AppNote.PortalChanged) }
                 } else {
                     _state.update {
                         val keepCache = it.fromCache && it.lineData != null
-                        it.copy(phase = if (keepCache) AppPhase.Ready else AppPhase.Login, busy = false, error = error)
+                        it.copy(phase = if (keepCache) AppPhase.Ready else AppPhase.Login, busy = false, stage = WorkStage.Idle, error = error)
                     }
                 }
             }
@@ -428,38 +491,46 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // ---- small intents -------------------------------------------------------------------
 
     fun onNumber(v: String) {
-        _state.update { it.copy(number = v, serviceType = null) }
-        watchTypes(v)
+        val number = ServiceNumbers.digits(v)
+        _state.update {
+            it.copy(
+                number = number,
+                serviceType = null,
+                // The list belongs to the number it was read for: a mobile has none at all, and a
+                // landline that changed starts again from its own list.
+                serviceTypes = if (ServiceNumbers.kind(number) == LineKind.Landline) it.serviceTypes else emptyList(),
+                readingServiceTypes = false,
+            )
+        }
+        watchTypes(number)
     }
 
     /**
-     * A mobile line has no service-type list: the portal's own form shows only the number and the
-     * password for it. Reading one anyway left "reading the service types" on screen for a line that
-     * would never answer, so the lookup does not start for a mobile at all.
-     */
-    private fun isMobileLine(n: String): Boolean = n.length == 11 && n.startsWith("01")
-
-    /**
-     * Reads the portal's own service-type list while he types, so the card is already there when he
-     * looks for it. The page is a large app on a phone connection, so this keeps listening for a
-     * while instead of deciding after one look; a late list still lands in the state.
+     * Reads the page's own service-type list for the number being typed, so the control is there
+     * before the user looks for it. Only a landline is asked: a mobile never gets that control, and
+     * the lookup does not start for one at all. A newer number cancels the older read.
      */
     private fun watchTypes(v: String) {
         typeWatch?.cancel()
-        val n = v.trim()
-        if (n.length < 8 || isMobileLine(n)) {
+        typeWatch = null
+        if (_state.value.demo || _state.value.busy) return
+        if (ServiceNumbers.kind(v) != LineKind.Landline) {
             _state.update { it.copy(serviceTypes = emptyList(), readingServiceTypes = false) }
             return
         }
-        // Nothing to read on a demo screen, and the sign-in already drives the same form.
-        if (_state.value.demo || _state.value.busy) return
         typeWatch = viewModelScope.launch {
-            delay(500)
+            delay(TYPE_DEBOUNCE_MS)
+            if (_state.value.number != v || _state.value.busy) return@launch
             _state.update { it.copy(readingServiceTypes = true) }
-            val found = controller.watchServiceTypes(n) { types ->
-                _state.update { s -> s.copy(serviceTypes = types, readingServiceTypes = false) }
+            val found = ServiceNumbers.options(controller.serviceTypesFor(v))
+            if (_state.value.number != v) return@launch
+            _state.update { s ->
+                s.copy(
+                    serviceTypes = found,
+                    readingServiceTypes = false,
+                    serviceType = s.serviceType?.takeIf { found.contains(it) },
+                )
             }
-            _state.update { it.copy(serviceTypes = found, readingServiceTypes = false) }
         }
     }
 
@@ -516,6 +587,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private companion object {
         /** How long a fresh dashboard may still be fetching its own extra requests before the log. */
         const val SETTLE_FOR_DASHBOARD_MS = 2_500L
+
+        /** How long the number is left alone before the page is asked for its service types. */
+        const val TYPE_DEBOUNCE_MS = 700L
+
+        /** How long the accepted sign-in may take to hand over a parsed line before it is named. */
+        const val DATA_WAIT_MS = 20_000L
     }
 
     // ---- appearance, remember me, and the portal routes -------------------------------

@@ -62,7 +62,11 @@ jobs:
           "${BT}apksigner" verify --print-certs "$APK"
           OUT="MyWE-${GITHUB_REF_NAME#v}.apk"
           cp "$APK" "$OUT"
+          # The checksum travels with the APK, so the download can be checked after it lands.
+          sha256sum "$OUT" | awk '{print $1}' > "$OUT.sha256"
+          cat "$OUT.sha256"
           echo "OUT_APK=$OUT" >> "$GITHUB_ENV"
+          echo "OUT_SHA=$OUT.sha256" >> "$GITHUB_ENV"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -77,7 +81,7 @@ jobs:
           set -euo pipefail
           NOTES="docs/release-notes/${GITHUB_REF_NAME}.md"
           if [ -f "$NOTES" ]; then
-            gh release create "$GITHUB_REF_NAME" "$OUT_APK" --title "My We ${GITHUB_REF_NAME}" --notes-file "$NOTES"
+            gh release create "$GITHUB_REF_NAME" "$OUT_APK" "$OUT_SHA" --title "My We ${GITHUB_REF_NAME}" --notes-file "$NOTES"
           else
-            gh release create "$GITHUB_REF_NAME" "$OUT_APK" --title "My We ${GITHUB_REF_NAME}" --generate-notes
+            gh release create "$GITHUB_REF_NAME" "$OUT_APK" "$OUT_SHA" --title "My We ${GITHUB_REF_NAME}" --generate-notes
           fi

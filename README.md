@@ -35,13 +35,13 @@ except to WE, and it is stored encrypted behind your fingerprint only if you ask
 | --- | --- | --- |
 | ![Home](docs/screenshots/home.png) | ![Home in dark](docs/screenshots/home_dark.png) | ![Plan](docs/screenshots/usage.png) |
 
-| Reports | More | Verification |
+| Reports | More | Sign in, Arabic |
 | --- | --- | --- |
-| ![Reports](docs/screenshots/recharges.png) | ![More](docs/screenshots/account.png) | ![Verification](docs/screenshots/verification.png) |
+| ![Reports](docs/screenshots/recharges.png) | ![More](docs/screenshots/account.png) | ![Sign in in Arabic](docs/screenshots/login_ar.png) |
 
-| Verification, dark |
-| --- |
-| ![Verification in dark](docs/screenshots/verification_dark.png) |
+| Verification | Verification, dark |
+| --- | --- |
+| ![Verification](docs/screenshots/verification.png) | ![Verification in dark](docs/screenshots/verification_dark.png) |
 
 ## Download
 

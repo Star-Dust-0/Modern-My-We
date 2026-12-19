@@ -183,4 +183,5 @@
     <string name="biometric_unlock_subtitle">Fingerprint to open your line</string>
     <string name="biometric_save_title">Save this line</string>
     <string name="biometric_save_subtitle">Unlock to save your sign-in on this phone</string>
+    <string name="switch_done_refresh">Switched — refresh</string>
 </resources>

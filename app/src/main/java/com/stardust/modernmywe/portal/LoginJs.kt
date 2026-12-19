@@ -302,17 +302,23 @@ $NUMBER_INPUT
   for (var k = 0; k < bs.length; k++) {
     if (vis(bs[k]) && String(bs[k].className).indexOf('ant-btn-primary') !== -1) out.ok = true;
   }
-  // The page's own error line. Its class has changed between builds, so this looks at the
-  // containers it uses now and, last, at the words it shows: an error the app cannot read is an
-  // error the user never sees, and the attempt ends in a timeout instead.
-  var e = document.querySelector('.ant-form-item-explain-error, .ant-form-item-explain, .ant-message-error, .ant-alert-message, [class*=error_tip], [class*=errorMsg], [class*=error_info], [class*=error-message], [class*=errorText]');
+  // The page's own error line. Its class has changed between builds, so this looks at the alert and
+  // form containers it uses now, and at the words inside those containers only. Reading the whole
+  // body picked up ordinary words in the footer and the help text and called them a refusal.
+  var e = document.querySelector('.ant-form-item-explain-error, .ant-message-notice-content, .ant-message-error, .ant-alert-message, .ant-alert, .ant-notification-notice-message, .ant-modal-body, [role=alert]');
   if (vis(e)) out.err = (e.innerText || '').trim().slice(0, 200);
   if (!out.err) {
     var words = /(incorrect|invalid|wrong|not match|failed|error|\u062e\u0637\u0623|\u063a\u064a\u0631 \u0635\u062d\u064a\u062d|\u0645\u0634 \u0635\u062d\u064a\u062d|\u0641\u0634\u0644)/i;
-    var lines = (document.body.innerText || '').split('\n');
-    for (var m = lines.length - 1; m >= 0; m--) {
-      var line = (lines[m] || '').trim();
-      if (line.length > 4 && line.length < 160 && words.test(line)) { out.err = line; break; }
+    var scopes = document.querySelectorAll('.ant-message, .ant-notification, .ant-alert, .ant-form-item-explain-error, .ant-modal-body, [role=alert]');
+    for (var s = 0; s < scopes.length && !out.err; s++) {
+      var scope = scopes[s];
+      if (!vis(scope)) continue;
+      if (scope.closest && scope.closest('footer, nav')) continue;
+      var lines = (scope.innerText || '').split('\n');
+      for (var m = lines.length - 1; m >= 0; m--) {
+        var line = (lines[m] || '').trim();
+        if (line.length > 4 && line.length < 160 && words.test(line)) { out.err = line; break; }
+      }
     }
   }
   return JSON.stringify(out);

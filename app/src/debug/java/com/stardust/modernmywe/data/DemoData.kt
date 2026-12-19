@@ -6,7 +6,7 @@ package com.stardust.modernmywe.data
  */
 object DemoData {
     val line = LineData(
-        number = "01551234567",
+        number = "01500000000",
         plan = Plan("WE Space 140GB", 1798754400000L, 28, "وي سبيس ١٤٠ جيجا"),
         balanceEgp = 1.20,
         units = listOf(
@@ -24,7 +24,7 @@ object DemoData {
             AddOn("Social bundle", 1797608482000L, null, "باقة السوشيال"),
         ),
         lineCount = 2,
-        lines = listOf(LineRef("01551234567"), LineRef("01559998888")),
+        lines = listOf(LineRef("01500000000"), LineRef("01511111111")),
         subscriberName = "Ahmed Mostafa",
     )
 }

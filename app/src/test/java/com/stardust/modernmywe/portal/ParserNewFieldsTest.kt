@@ -28,7 +28,7 @@ class ParserNewFieldsTest {
 
     private val lines =
         "{\"header\":{\"retCode\":\"0\"},\"body\":{\"AssociatedNumbers\":[" +
-            "{\"servNumber\":\"1500000000\"},{\"servNumber\":\"1509999999\"}" +
+            "{\"servNumber\":\"1500000000\"},{\"servNumber\":\"1511111111\"}" +
             "]}}"
 
     @Test
@@ -74,7 +74,7 @@ class ParserNewFieldsTest {
 
     @Test
     fun theActiveLineIsTheSecondOneWhenTheRequestNamedIt() {
-        val request = "{\"msisdn\":\"01509999999\"}"
+        val request = "{\"msisdn\":\"01511111111\"}"
         val data = PortalParser.parse(
             listOf(
                 captured("getAssociatedLines", lines),
@@ -83,7 +83,7 @@ class ParserNewFieldsTest {
             ),
         )
         assertEquals(2, data!!.lines.size)
-        assertEquals("01509999999", data.number)
+        assertEquals("01511111111", data.number)
     }
 
     @Test

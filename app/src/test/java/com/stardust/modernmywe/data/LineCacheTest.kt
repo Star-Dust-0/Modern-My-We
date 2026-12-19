@@ -19,7 +19,7 @@ class LineCacheTest {
         recharges = listOf(Recharge(50.0, 1797262880000L, 1.2)),
         addOns = listOf(AddOn("Extra data", 1797522082000L, 10.0, "داتا إضافية")),
         lineCount = 2,
-        lines = listOf(LineRef("01500000000"), LineRef("01509999999")),
+        lines = listOf(LineRef("01500000000"), LineRef("01511111111")),
         subscriberName = "Ahmed Mostafa",
     )
 

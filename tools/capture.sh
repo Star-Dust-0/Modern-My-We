@@ -29,9 +29,24 @@ shot() {
   adb exec-out screencap -p > "shots/$name.png"
 }
 
+# The verification screen focuses its code field, so the keyboard comes up by itself. If it did not,
+# tap the field once and take the frame again: the frame has to show the screen with the keyboard up.
+shot_verification() {
+  name=$1
+  adb shell am force-stop com.stardust.modernmywe
+  adb shell am start -n com.stardust.modernmywe/.MainActivity --ez demo true --es screen login_error
+  sleep 7
+  if ! adb shell dumpsys input_method | grep -q 'mInputShown=true'; then
+    adb shell input tap 540 1180
+    sleep 3
+  fi
+  adb shell dumpsys input_method | grep -E 'mInputShown' > "shots/${name}_ime.txt" || true
+  adb exec-out screencap -p > "shots/$name.png"
+}
+
 # Light theme
 shot login --ez demo true --es screen login
-shot verification --ez demo true --es screen login_error
+shot_verification verification
 shot home --ez demo true --es screen home
 shot usage --ez demo true --es screen usage
 shot recharges --ez demo true --es screen recharges
@@ -44,7 +59,7 @@ adb shell dumpsys activity activities | grep -E 'mResumedActivity' | head -3 > s
 adb shell cmd uimode night yes
 sleep 3
 shot login_dark --ez demo true --es screen login
-shot verification_dark --ez demo true --es screen login_error
+shot_verification verification_dark
 shot home_dark --ez demo true --es screen home
 shot usage_dark --ez demo true --es screen usage
 shot recharges_dark --ez demo true --es screen recharges
@@ -54,7 +69,7 @@ shot account_dark --ez demo true --es screen account
 adb shell cmd locale set-app-locales com.stardust.modernmywe --locales ar-EG --user 0 || true
 sleep 2
 shot login_ar --ez demo true --es screen login
-shot verification_ar --ez demo true --es screen login_error
+shot_verification verification_ar
 shot home_ar --ez demo true --es screen home
 shot usage_ar --ez demo true --es screen usage
 shot recharges_ar --ez demo true --es screen recharges

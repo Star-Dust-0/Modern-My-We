@@ -9,7 +9,6 @@ import androidx.activity.enableEdgeToEdge
 import com.stardust.modernmywe.demo.Demos
 import com.stardust.modernmywe.ui.App
 import com.stardust.modernmywe.ui.Launch
-import com.stardust.modernmywe.ui.WeTheme
 
 class MainActivity : androidx.fragment.app.FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -22,7 +21,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             screen = if (debug) intent.getStringExtra("screen").orEmpty() else "",
             number = if (debug) intent.getStringExtra("number").orEmpty() else "",
         )
-        setContent { WeTheme { App(launch) } }
+        setContent { App(launch) }
     }
 }
 

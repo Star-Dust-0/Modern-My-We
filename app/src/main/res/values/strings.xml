@@ -1,8 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">My We</string>
+    <string name="app_name">My WE</string>
 
     <!-- sign in -->
+    <string name="brand_subtitle">Your WE Egypt account</string>
+    <string name="login_title">Sign in</string>
+    <string name="login_subtitle">Enter the service number and the password of your account.</string>
+    <string name="label_service_number">Service number or mobile</string>
+    <string name="service_number_hint">015XXXXXXXX / 02XXXXXXXX</string>
+    <string name="label_password">Password</string>
+    <string name="remember_me">Remember me</string>
+    <string name="no_account">No account yet? </string>
+    <string name="create_account">Create a new account</string>
+    <string name="disclaimer">Unofficial app. Your sign-in goes to WE only, and the app reads your account without changing anything in it.</string>
+    <string name="sign_in_busy">Signing in…</string>
     <string name="sign_in_subtitle">Sign in to your line</string>
     <string name="unlock_subtitle">Unlock to see your line</string>
     <string name="section_line">Line</string>
@@ -14,7 +25,7 @@
     <string name="err_choose_type">Choose the service type this line is on.</string>
     <string name="service_number">Service number</string>
     <string name="password_label">Password</string>
-    <string name="code_hint">Type the letters</string>
+    <string name="code_hint">Type the code from the picture</string>
     <string name="new_code">New code</string>
     <string name="sign_in">Sign in</string>
     <string name="forgot_password">Forgot password?</string>
@@ -34,6 +45,69 @@
     <string name="hide_password">Hide password</string>
     <string name="site_note">Sign in on my.te.eg, then go back.</string>
 
+    <!-- verification screen -->
+    <string name="verify_title">Confirm sign-in</string>
+    <string name="verify_code_title">Verification code</string>
+    <string name="verify_desc">Type the letters or numbers in the picture for the line</string>
+    <string name="change_image">Change the picture</string>
+    <string name="confirm">Confirm</string>
+    <string name="verify_info">WE asks for a verification code to confirm it is you. If the picture is not clear, tap change the picture.</string>
+
+    <!-- home -->
+    <string name="home_title">Home</string>
+    <string name="updating">Updating…</string>
+    <string name="refresh_now">Refresh now</string>
+    <string name="theme_toggle">Switch dark or light</string>
+    <string name="account_default">My Account</string>
+    <string name="current_plan">Current plan</string>
+    <string name="remaining_of">remaining of %1$s</string>
+    <string name="days_to_renewal_short">%1$d days to renewal</string>
+    <string name="manage_plan">Manage plan</string>
+    <string name="other_systems">Other systems</string>
+    <string name="my_balance">My balance</string>
+    <string name="currency_egp">EGP</string>
+    <string name="recharge">Recharge</string>
+    <string name="quick_services">Quick services</string>
+    <string name="extra_packages">Extra packages</string>
+    <string name="recharge_log">Recharge log</string>
+    <string name="branch_locator">Branch locator</string>
+    <string name="switch_line_card">Switch line</string>
+    <string name="more_options">More options</string>
+
+    <!-- usage, reports, more -->
+    <string name="usage_title">Plan and usage</string>
+    <string name="active_add_ons">Active add-ons</string>
+    <string name="manage_plan_on_site">Manage the plan on my.te.eg</string>
+    <string name="browse_add_ons_on_site">Browse the systems on my.te.eg</string>
+    <string name="reports_title">Reports and recharges</string>
+    <string name="recharge_via_site">Recharge on the WE site</string>
+    <string name="recharge_site_note">Payment happens on WE\'s own site.</string>
+    <string name="group_lines">Lines and services</string>
+    <string name="manage_on_site">Manage the plan and services on the site</string>
+    <string name="group_payments">Recharge and payment</string>
+    <string name="recharge_details">Recharge details and log</string>
+    <string name="recharge_on_site">Recharge and pay on my.te.eg</string>
+    <string name="group_app">App and security</string>
+    <string name="biometric_lock">Fingerprint lock</string>
+    <string name="appearance">Appearance</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="update_now">Update the data now</string>
+    <string name="version">Version</string>
+    <string name="confirm_sign_out_title">Sign out?</string>
+    <string name="confirm_sign_out_body">The saved sign-in and the last data on this phone are cleared.</string>
+    <string name="cancel">Cancel</string>
+    <string name="close">Close</string>
+    <string name="done">Done</string>
+    <string name="site_https">HTTPS</string>
+    <string name="site_reload">Reload</string>
+    <string name="unit_gb">GB</string>
+    <string name="unit_mb">MB</string>
+    <string name="unit_min">min</string>
+    <string name="unit_sms">SMS</string>
+    <string name="unit_generic">units</string>
+
     <!-- home and usage -->
     <string name="refresh">Refresh</string>
     <string name="refreshing">Refreshing…</string>
@@ -51,18 +125,18 @@
     <string name="in_days">in %1$d days</string>
     <string name="percent_left">%1$d%%</string>
     <string name="no_usage">The portal returned no usage for this line.</string>
-    <string name="last_recharge">Last recharge %1$s · EGP %2$s</string>
+    <string name="last_recharge">Last recharge %1$s · %2$s EGP</string>
     <string name="no_recent_recharge">No recent recharge found</string>
-    <string name="balance_after">Balance after EGP %1$s</string>
-    <string name="amount_added">+ EGP %1$s</string>
+    <string name="balance_after">Balance after %1$s EGP</string>
+    <string name="amount_added">+ %1$s EGP</string>
     <string name="no_recharges">No recharge on this line yet.</string>
     <string name="offline_cached">Showing the last saved data. Pull down to try again.</string>
 
     <!-- tabs -->
     <string name="tab_home">Home</string>
-    <string name="tab_usage">Usage</string>
-    <string name="tab_recharges">Recharges</string>
-    <string name="tab_account">Account</string>
+    <string name="tab_usage">Plan</string>
+    <string name="tab_recharges">Reports</string>
+    <string name="tab_account">More</string>
 
     <!-- account -->
     <string name="account_line_info">Line</string>
@@ -76,10 +150,10 @@
     <string name="renews_label">Renews %1$s</string>
     <string name="days_to_renewal">in %1$d days</string>
     <string name="no_plan">No plan reported by the portal</string>
-    <string name="invalid_number">Enter the 11-digit service number, like 01012345678.</string>
+    <string name="invalid_number">Enter the service number, like 01551234567 or 0221234567.</string>
     <string name="switch_line_note">Switch the line on my.te.eg, then come back.</string>
     <string name="portal_changed">The portal sign-in page changed, so the app opened my.te.eg itself.</string>
-    <string name="total_recharged">Total EGP %1$s in %2$d recharges</string>
+    <string name="total_recharged">Total %1$s EGP in %2$d recharges</string>
     <string name="active_line">Active line</string>
     <string name="signed_out">Signed out. Saved data cleared.</string>
     <string name="switch_line">Switch line</string>
@@ -105,4 +179,9 @@
     <string name="stage_reading_types">Reading the service types from my.te.eg…</string>
     <string name="stage_signing_in">Signing in…</string>
     <string name="stage_waiting">Waiting for my.te.eg to answer…</string>
+    <string name="biometric_unlock_title">Unlock My WE</string>
+    <string name="biometric_unlock_subtitle">Fingerprint to open your line</string>
+    <string name="biometric_save_title">Save this line</string>
+    <string name="biometric_save_subtitle">Unlock to save your sign-in on this phone</string>
+    <string name="switch_done_refresh">Switched — refresh</string>
 </resources>

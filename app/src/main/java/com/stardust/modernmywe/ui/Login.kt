@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -295,8 +296,9 @@ private fun PillSwitch(on: Boolean, onToggle: () -> Unit) {
         Modifier
             .size(width = 52.dp, height = 30.dp)
             .clip(RoundedCornerShape(50))
-            .background(if (on) c.primary else c.track),
-        contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart,
+            .background(if (on) c.primary else c.track)
+            .padding(3.dp),
+        contentAlignment = Alignment.CenterStart,
     ) {
         Box(
             Modifier
@@ -557,6 +559,7 @@ fun VerificationScreen(
         Column(
             Modifier
                 .weight(1f)
+                .clipToBounds()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 22.dp),
         ) {

@@ -167,8 +167,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     lineData = Demos.line(),
                     captcha = if (launch.screen == "login_error") Demos.captcha()?.let { CaptchaData(it) } else null,
                     number = if (launch.screen.startsWith("login")) "01500000000" else it.number,
-                    serviceTypes = if (launch.screen.startsWith("login")) Demos.serviceTypes() else it.serviceTypes,
-                    serviceType = if (launch.screen.startsWith("login")) Demos.serviceTypes().firstOrNull() else it.serviceType,
+                    // The demo line is a mobile, and a mobile's form has no service-type list at all.
+                    serviceTypes = emptyList(),
+                    serviceType = null,
                     error = if (launch.screen == "login_error") AppError(AppErrorKind.CodeNotAccepted) else null,
                 )
             }
@@ -419,6 +420,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
+     * A mobile line has no service-type list: the portal's own form shows only the number and the
+     * password for it. Reading one anyway left "reading the service types" on screen for a line that
+     * would never answer, so the lookup does not start for a mobile at all.
+     */
+    private fun isMobileLine(n: String): Boolean = n.length == 11 && n.startsWith("01")
+
+    /**
      * Reads the portal's own service-type list while he types, so the card is already there when he
      * looks for it. The page is a large app on a phone connection, so this keeps listening for a
      * while instead of deciding after one look; a late list still lands in the state.
@@ -426,7 +434,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun watchTypes(v: String) {
         typeWatch?.cancel()
         val n = v.trim()
-        if (n.length < 8) {
+        if (n.length < 8 || isMobileLine(n)) {
             _state.update { it.copy(serviceTypes = emptyList(), readingServiceTypes = false) }
             return
         }

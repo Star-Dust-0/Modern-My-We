@@ -6,6 +6,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
@@ -47,6 +50,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -523,7 +527,12 @@ fun VerificationScreen(
     val errorMessage = errorText(error)
     val codeFocus = remember { FocusRequester() }
     val backLabel = stringResource(R.string.back)
+    val scroll = rememberScrollState()
+    val imeOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     LaunchedEffect(Unit) { codeFocus.requestFocus() }
+    // With the keyboard up the room above the pinned field is short: scroll the picture and its
+    // caption fully into view instead of leaving them cut off at the fold.
+    LaunchedEffect(imeOpen) { if (imeOpen) scroll.animateScrollTo(scroll.maxValue) }
 
     // The code field and the Confirm button are pinned to the bottom of the safe area, above the
     // keyboard, so the autofocus the plan asks for never hides the button the user has to press.
@@ -560,7 +569,7 @@ fun VerificationScreen(
             Modifier
                 .weight(1f)
                 .clipToBounds()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
                 .padding(horizontal = 22.dp),
         ) {
             Spacer(Modifier.height(12.dp))

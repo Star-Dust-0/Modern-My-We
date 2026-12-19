@@ -162,7 +162,7 @@ private fun AppContent(launch: Launch, dark: Boolean) {
                     number = s.number,
                     password = s.password,
                     code = s.code,
-                    captcha = s.captchaBytes,
+                    captcha = s.captcha?.bytes,
                     error = s.error,
                     busy = s.busy,
                     canClear = !s.demo && s.hasSavedCreds,

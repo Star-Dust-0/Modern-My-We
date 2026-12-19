@@ -1,5 +1,6 @@
 package com.stardust.modernmywe.ui
 
+import androidx.compose.runtime.Immutable
 import com.stardust.modernmywe.data.LineData
 import com.stardust.modernmywe.portal.WorkStage
 
@@ -35,6 +36,16 @@ data class AppError(val kind: AppErrorKind, val detail: String? = null)
 enum class AppNote { SaveUnavailable, SaveFailed, NotSaved, SignedOut, SwitchLine, PortalChanged }
 
 /**
+ * The verification picture, compared by content instead of by array identity so a new copy of the
+ * same picture does not re-draw the screen.
+ */
+@Immutable
+class CaptchaData(val bytes: ByteArray) {
+    override fun equals(other: Any?): Boolean = other is CaptchaData && bytes.contentEquals(other.bytes)
+    override fun hashCode(): Int = bytes.contentHashCode()
+}
+
+/**
  * The one immutable description of what the app is showing. Every screen reads this and nothing
  * else, so a screen can never disagree with the state machine behind it.
  */
@@ -45,7 +56,7 @@ data class AppUiState(
     val lastUpdatedMillis: Long? = null,
     val isRefreshing: Boolean = false,
     val error: AppError? = null,
-    val captchaBytes: ByteArray? = null,
+    val captcha: CaptchaData? = null,
     val showSite: Boolean = false,
     val hasSavedCreds: Boolean = false,
     val selectedLineIndex: Int = 0,
@@ -64,4 +75,8 @@ data class AppUiState(
     val demo: Boolean = false,
     val note: AppNote? = null,
     val fromCache: Boolean = false,
+    /** The appearance the user chose: the phone's setting, always light, or always dark. */
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    /** Whether "remember me" is on, so a successful sign-in may be saved behind the fingerprint. */
+    val rememberMe: Boolean = true,
 )

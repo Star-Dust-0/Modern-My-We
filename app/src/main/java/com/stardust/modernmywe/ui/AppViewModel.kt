@@ -90,7 +90,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         viewModelScope.launch {
-            bridge.captcha.collect { bytes -> if (bytes != null) _state.update { it.copy(captchaBytes = bytes) } }
+            bridge.captcha.collect { bytes -> if (bytes != null) _state.update { it.copy(captcha = CaptchaData(bytes)) } }
         }
         // A failed main frame must not leave the app waiting for data that will never arrive.
         viewModelScope.launch {
@@ -147,7 +147,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         else -> AppPhase.Ready
                     },
                     lineData = Demos.line(),
-                    captchaBytes = if (launch.screen == "login_error") Demos.captcha() else null,
+                    captcha = if (launch.screen == "login_error") Demos.captcha()?.let { CaptchaData(it) } else null,
                     number = if (launch.screen.startsWith("login")) "01500000000" else it.number,
                     serviceTypes = if (launch.screen.startsWith("login")) Demos.serviceTypes() else it.serviceTypes,
                     serviceType = if (launch.screen.startsWith("login")) Demos.serviceTypes().firstOrNull() else it.serviceType,
@@ -222,7 +222,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun usePassword() {
         session = null
-        _state.update { it.copy(phase = AppPhase.Login, password = "", error = null, captchaBytes = null) }
+        _state.update { it.copy(phase = AppPhase.Login, password = "", error = null, captcha = null) }
     }
 
     // ---- signing in ----------------------------------------------------------------------
@@ -231,7 +231,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun submit() {
         val s = _state.value
         if (s.busy) return
-        if (s.captchaBytes != null && s.code.isNotBlank()) {
+        if (s.captcha != null && s.code.isNotBlank()) {
             submitCode()
             return
         }
@@ -256,7 +256,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         typeWatch?.cancel()
         typeWatch = null
         session = creds
-        _state.update { it.copy(busy = true, error = null, captchaBytes = null, code = "") }
+        _state.update { it.copy(busy = true, error = null, captcha = null, code = "") }
         viewModelScope.launch { applyResult(controller.signIn(creds.number, creds.password, serviceType)) }
     }
 
@@ -268,9 +268,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun refreshCaptcha() {
         if (_state.value.busy) return
-        _state.update { it.copy(captchaBytes = null) }
+        _state.update { it.copy(captcha = null) }
         viewModelScope.launch {
-            controller.refreshCaptcha()?.let { bytes -> _state.update { it.copy(captchaBytes = bytes) } }
+            controller.refreshCaptcha()?.let { bytes -> _state.update { it.copy(captcha = CaptchaData(bytes)) } }
         }
     }
 
@@ -278,7 +278,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         when (result) {
             is PortalResult.Ready -> {
                 _state.update {
-                    it.copy(phase = AppPhase.Ready, busy = false, error = null, captchaBytes = null, code = "", password = "")
+                    it.copy(phase = AppPhase.Ready, busy = false, error = null, captcha = null, code = "", password = "")
                 }
                 pendingSave?.let { creds ->
                     pendingSave = null
@@ -286,7 +286,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             is PortalResult.NeedsCaptcha -> _state.update {
-                it.copy(phase = AppPhase.Login, busy = false, captchaBytes = result.image, code = "")
+                it.copy(phase = AppPhase.Login, busy = false, captcha = result.image?.let { b -> CaptchaData(b) }, code = "")
             }
             is PortalResult.NeedsServiceType -> _state.update {
                 // The page asked which service this number is; its own list is what the user sees.

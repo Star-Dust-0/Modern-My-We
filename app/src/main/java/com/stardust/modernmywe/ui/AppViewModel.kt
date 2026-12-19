@@ -6,11 +6,13 @@ import android.webkit.WebView
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.stardust.modernmywe.R
 import com.stardust.modernmywe.data.LineCache
 import com.stardust.modernmywe.demo.Demos
 import com.stardust.modernmywe.portal.PortalBridge
 import com.stardust.modernmywe.portal.PortalController
 import com.stardust.modernmywe.portal.PortalError
+import com.stardust.modernmywe.portal.PortalHooks
 import com.stardust.modernmywe.portal.PortalParser
 import com.stardust.modernmywe.portal.PortalResult
 import com.stardust.modernmywe.security.Unlock
@@ -25,16 +27,19 @@ import kotlinx.coroutines.launch
 import org.json.JSONObject
 import javax.crypto.Cipher
 
-/** The line number and password, held in memory only after the phone unlocked them. */
-internal class Creds(val number: String, val password: String) {
-    fun toJson(): String = JSONObject().put("n", number).put("p", password).toString()
+/** The line number, password and service type, held in memory only after the phone unlocked them. */
+internal class Creds(val number: String, val password: String, val serviceType: String? = null) {
+    fun toJson(): String = JSONObject().put("n", number).put("p", password)
+        .apply { serviceType?.let { put("st", it) } }
+        .toString()
 
     companion object {
         fun from(json: String): Creds? = try {
             val o = JSONObject(json)
             val n = o.optString("n")
             val p = o.optString("p")
-            if (n.isBlank() || p.isBlank()) null else Creds(n, p)
+            if (n.isBlank() || p.isBlank()) null
+            else Creds(n, p, o.optString("st").takeIf { it.isNotBlank() })
         } catch (e: Exception) {
             null
         }
@@ -85,12 +90,25 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 if (!rechargeRequested) {
                     rechargeRequested = true
-                    viewModelScope.launch { controller.loadRechargeLog() }
+                    // The recharge log is a page of its own, and loading it moves the WebView. Waiting
+                    // for the offerings and the associated lines first keeps those two requests from
+                    // being cut off, which is what used to make the plan and the lines disappear.
+                    viewModelScope.launch {
+                        val deadline = System.currentTimeMillis() + SETTLE_FOR_DASHBOARD_MS
+                        while (System.currentTimeMillis() < deadline) {
+                            val seen = bridge.responses.value
+                            val done = seen.any { it.url.contains("getSubscribedOfferings") } &&
+                                seen.any { it.url.contains("getAssociatedLines") }
+                            if (done) break
+                            delay(250)
+                        }
+                        controller.loadRechargeLog()
+                    }
                 }
             }
         }
         viewModelScope.launch {
-            bridge.captcha.collect { bytes -> if (bytes != null) _state.update { it.copy(captchaBytes = bytes) } }
+            bridge.captcha.collect { bytes -> if (bytes != null) _state.update { it.copy(captcha = CaptchaData(bytes)) } }
         }
         // A failed main frame must not leave the app waiting for data that will never arrive.
         viewModelScope.launch {
@@ -147,7 +165,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         else -> AppPhase.Ready
                     },
                     lineData = Demos.line(),
-                    captchaBytes = if (launch.screen == "login_error") Demos.captcha() else null,
+                    captcha = if (launch.screen == "login_error") Demos.captcha()?.let { CaptchaData(it) } else null,
                     number = if (launch.screen.startsWith("login")) "01500000000" else it.number,
                     serviceTypes = if (launch.screen.startsWith("login")) Demos.serviceTypes() else it.serviceTypes,
                     serviceType = if (launch.screen.startsWith("login")) Demos.serviceTypes().firstOrNull() else it.serviceType,
@@ -189,7 +207,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         Unlock.prompt(
-            act, cipher, "Unlock My We", "Fingerprint to open your line",
+            act, cipher,
+            getApplication<Application>().getString(R.string.biometric_unlock_title),
+            getApplication<Application>().getString(R.string.biometric_unlock_subtitle),
+            getApplication<Application>().getString(R.string.cancel),
             onOk = { ok ->
                 val creds = try { Creds.from(Vault.read(app, ok)) } catch (e: Exception) { null }
                 if (creds == null) {
@@ -222,7 +243,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun usePassword() {
         session = null
-        _state.update { it.copy(phase = AppPhase.Login, password = "", error = null, captchaBytes = null) }
+        _state.update { it.copy(phase = AppPhase.Login, password = "", error = null, captcha = null) }
     }
 
     // ---- signing in ----------------------------------------------------------------------
@@ -231,7 +252,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun submit() {
         val s = _state.value
         if (s.busy) return
-        if (s.captchaBytes != null && s.code.isNotBlank()) {
+        if (s.captcha != null && s.code.isNotBlank()) {
             submitCode()
             return
         }
@@ -245,18 +266,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             _state.update { it.copy(error = AppError(AppErrorKind.InvalidNumber)) }
             return
         }
-        val creds = Creds(s.number, s.password)
-        pendingSave = creds
+        val creds = Creds(s.number, s.password, s.serviceType)
+        // "Remember me" is the only thing that may put the sign-in behind the fingerprint; with it
+        // off, nothing is saved and the next launch asks for the password again.
+        pendingSave = if (s.rememberMe) creds else null
         signIn(creds, s.serviceType)
     }
 
-    private fun signIn(creds: Creds, serviceType: String? = null) {
+    private fun signIn(creds: Creds, serviceType: String? = creds.serviceType) {
         // The background read stops here: the sign-in drives the same page, and two hands on one
         // form would fight over it.
         typeWatch?.cancel()
         typeWatch = null
         session = creds
-        _state.update { it.copy(busy = true, error = null, captchaBytes = null, code = "") }
+        _state.update { it.copy(busy = true, error = null, captcha = null, code = "") }
         viewModelScope.launch { applyResult(controller.signIn(creds.number, creds.password, serviceType)) }
     }
 
@@ -268,9 +291,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun refreshCaptcha() {
         if (_state.value.busy) return
-        _state.update { it.copy(captchaBytes = null) }
+        _state.update { it.copy(captcha = null) }
         viewModelScope.launch {
-            controller.refreshCaptcha()?.let { bytes -> _state.update { it.copy(captchaBytes = bytes) } }
+            controller.refreshCaptcha()?.let { bytes -> _state.update { it.copy(captcha = CaptchaData(bytes)) } }
         }
     }
 
@@ -278,7 +301,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         when (result) {
             is PortalResult.Ready -> {
                 _state.update {
-                    it.copy(phase = AppPhase.Ready, busy = false, error = null, captchaBytes = null, code = "", password = "")
+                    it.copy(phase = AppPhase.Ready, busy = false, error = null, captcha = null, code = "", password = "")
                 }
                 pendingSave?.let { creds ->
                     pendingSave = null
@@ -286,7 +309,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             is PortalResult.NeedsCaptcha -> _state.update {
-                it.copy(phase = AppPhase.Login, busy = false, captchaBytes = result.image, code = "")
+                it.copy(phase = AppPhase.Login, busy = false, captcha = result.image?.let { b -> CaptchaData(b) }, code = "")
             }
             is PortalResult.NeedsServiceType -> _state.update {
                 // The page asked which service this number is; its own list is what the user sees.
@@ -339,7 +362,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         Unlock.prompt(
-            act, cipher, "Save this line", "Unlock to save your sign-in on this phone",
+            act, cipher,
+            getApplication<Application>().getString(R.string.biometric_save_title),
+            getApplication<Application>().getString(R.string.biometric_save_subtitle),
+            getApplication<Application>().getString(R.string.cancel),
             onOk = { ok ->
                 runCatching { Vault.store(app, ok, creds.toJson()) }
                     .onSuccess { _state.update { it.copy(hasSavedCreds = true) } }
@@ -353,13 +379,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun refresh() {
         if (_state.value.isRefreshing) return
+        rechargeRequested = false
         _state.update { it.copy(isRefreshing = true, error = null) }
         viewModelScope.launch {
             val ok = controller.refresh()
             if (!ok) {
                 val creds = session
                 if (creds != null) {
-                    applyResult(controller.signIn(creds.number, creds.password))
+                    applyResult(controller.signIn(creds.number, creds.password, creds.serviceType))
                 } else {
                     _state.update { it.copy(error = AppError(AppErrorKind.NoAnswer), phase = AppPhase.Login) }
                 }
@@ -403,6 +430,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             _state.update { it.copy(serviceTypes = emptyList(), readingServiceTypes = false) }
             return
         }
+        // Nothing to read on a demo screen, and the sign-in already drives the same form.
+        if (_state.value.demo || _state.value.busy) return
         typeWatch = viewModelScope.launch {
             delay(500)
             _state.update { it.copy(readingServiceTypes = true) }
@@ -432,7 +461,25 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(selectedLineIndex = i) }
         if (!same) {
             controller.openSite()
-            _state.update { it.copy(showSite = true, note = AppNote.SwitchLine) }
+            _state.update { it.copy(showSite = true, switchingLine = true, note = AppNote.SwitchLine) }
+        }
+    }
+
+    /**
+     * The user switched the line on the portal's own page: the answers the bridge kept belong to the
+     * old line, so they are dropped and the page is asked for the new line's data.
+     */
+    fun finishSwitch() {
+        bridge.clear()
+        rechargeRequested = false
+        _state.update { it.copy(showSite = false, switchingLine = false, lineData = null, isRefreshing = true) }
+        controller.openSite()
+        viewModelScope.launch {
+            val creds = session
+            if (creds != null) {
+                applyResult(controller.signIn(creds.number, creds.password, creds.serviceType))
+            }
+            _state.update { it.copy(isRefreshing = false) }
         }
     }
 
@@ -444,4 +491,78 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun closeSite() { _state.update { it.copy(showSite = false) } }
 
     fun clearNote() { _state.update { it.copy(note = null) } }
+
+    private companion object {
+        /** How long a fresh dashboard may still be fetching its own extra requests before the log. */
+        const val SETTLE_FOR_DASHBOARD_MS = 2_500L
+    }
+
+    // ---- appearance, remember me, and the portal routes -------------------------------
+
+    fun setTheme(mode: ThemeMode) {
+        ThemePref.save(getApplication(), mode)
+        _state.update { it.copy(themeMode = mode) }
+    }
+
+    /** The home menu's one-tap switch: light, dark, then back to the phone's own setting. */
+    fun cycleTheme() {
+        val next = when (_state.value.themeMode) {
+            ThemeMode.SYSTEM -> ThemeMode.LIGHT
+            ThemeMode.LIGHT -> ThemeMode.DARK
+            ThemeMode.DARK -> ThemeMode.SYSTEM
+        }
+        setTheme(next)
+    }
+
+    fun onRememberMe(on: Boolean) { _state.update { it.copy(rememberMe = on) } }
+
+    fun reloadSite() { controller.reload() }
+
+    fun openForgot() = openRoute(PortalHooks.FORGOT_PASSWORD)
+
+    fun openRegister() = openRoute(PortalHooks.REGISTER)
+
+    fun openManagePlan() = openRoute(PortalHooks.MANAGE_PLAN)
+
+    fun openRechargePage() = openRoute(PortalHooks.RECHARGE)
+
+    private fun openRoute(url: String) {
+        controller.openRoute(url)
+        _state.update { it.copy(showSite = true) }
+    }
+
+    fun openBranchLocator() {
+        val app = getApplication<Application>()
+        val geo = android.content.Intent(
+            android.content.Intent.ACTION_VIEW,
+            android.net.Uri.parse("geo:0,0?q=WE+Telecom+Egypt+branch"),
+        )
+        val web = android.content.Intent(
+            android.content.Intent.ACTION_VIEW,
+            android.net.Uri.parse("https://te.eg/wps/portal/te/Personal/Store-Locator"),
+        )
+        val intent = if (geo.resolveActivity(app.packageManager) != null) geo else web
+        intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { app.startActivity(intent) }
+            .onFailure { _state.update { it.copy(note = AppNote.SaveUnavailable) } }
+    }
+
+    /** Leaving the verification screen: the picture is dropped and the code cleared. */
+    fun cancelCaptcha() {
+        _state.update { it.copy(captcha = null, code = "", error = null) }
+    }
+
+    /**
+     * The account screen's fingerprint row: it turns the saved sign-in off when one exists, and
+     * otherwise sends the user to the sign-in screen where "remember me" can turn it on.
+     */
+    fun toggleBiometric() {
+        val app = getApplication<Application>()
+        if (_state.value.hasSavedCreds) {
+            Vault.wipe(app)
+            _state.update { it.copy(hasSavedCreds = false, note = AppNote.SignedOut) }
+        } else {
+            usePassword()
+        }
+    }
 }

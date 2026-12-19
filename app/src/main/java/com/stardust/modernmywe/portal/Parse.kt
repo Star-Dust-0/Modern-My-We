@@ -16,6 +16,12 @@ import org.json.JSONObject
 object PortalParser {
     private const val MONEY = 10000.0
 
+    /** The keys a portal response or request uses for the number it is about, in order of trust. */
+    private val NUMBER_KEYS = listOf("servNumber", "msisdn", "serviceNumber", "acctId", "accountNumber")
+
+    /** The keys a portal response uses for the account holder's name. */
+    private val NAME_KEYS = listOf("subscriberName", "custName", "customerName", "subscriberArabicName", "nameAr", "name")
+
     /** The path of a captured URL. Parsed without Android so the parser stays testable on the JVM. */
     private fun pathOf(url: String): String = try { java.net.URI(url).path.orEmpty() } catch (e: Exception) { "" }
 
@@ -38,6 +44,75 @@ object PortalParser {
 
     private fun JSONObject.arrayOrNull(key: String): JSONArray? = optJSONArray(key)
 
+    /** A mobile number the portal sent as 10 digits becomes the 11 digits the account shows. */
+    private fun normaliseNumber(raw: String?): String? {
+        val digits = raw?.filter { it.isDigit() } ?: return null
+        if (digits.length !in 8..15) return null
+        return if (digits.length == 10 && digits.startsWith("1")) "0$digits" else digits
+    }
+
+    /** The first of [keys] a JSON object carries, as a number the account screen can show. */
+    private fun JSONObject.numberIn(keys: List<String>): String? {
+        for (k in keys) normaliseNumber(str(k))?.let { return it }
+        return null
+    }
+
+    /** A response's body first, then the response itself: the portal nests some fields and not others. */
+    private fun JSONObject.withBody(): List<JSONObject> = listOfNotNull(optJSONObject("body"), this)
+
+    /**
+     * The line the portal's own last requests were about. Reading it from the request the page sent
+     * (or from the answer's own number field) is what keeps the app on the line the user switched to
+     * instead of always showing the first line of the account.
+     */
+    private fun activeNumber(items: List<Captured>): String? {
+        // 1. The number the page itself put in its most recent request.
+        for (c in items.asReversed()) {
+            if (c.requestBody.isBlank()) continue
+            val body = obj(c.requestBody) ?: continue
+            for (holder in body.withBody()) holder.numberIn(NUMBER_KEYS)?.let { return it }
+        }
+        // 2. The number the portal answered about.
+        for (c in items.asReversed()) {
+            if (c.status != 200) continue
+            val root = obj(c.body) ?: continue
+            for (holder in root.withBody()) holder.numberIn(NUMBER_KEYS)?.let { return it }
+        }
+        return null
+    }
+
+    /** The account holder's name, from whichever of the portal's answers carried it. */
+    private fun subscriberName(items: List<Captured>): String? {
+        for (c in items.asReversed()) {
+            if (c.status != 200) continue
+            val root = obj(c.body) ?: continue
+            for (holder in root.withBody()) {
+                for (k in NAME_KEYS) {
+                    val v = holder.str(k)?.trim()?.takeIf { it.length in 2..60 && it.any { ch -> ch.isLetter() } }
+                    if (v != null) return v
+                }
+            }
+        }
+        return null
+    }
+
+    /**
+     * The unit the tab's numbers are in. The portal sometimes names it, and when it does not, the
+     * tab's own name is the only evidence there is; it is kept as the portal wrote it.
+     */
+    private fun measureUnit(t: JSONObject, tabName: String?): String? {
+        val named = t.str("measureUnit") ?: t.str("unitName") ?: t.str("unit") ?: t.str("measure")
+        if (named != null) return named
+        val name = tabName?.lowercase().orEmpty()
+        return when {
+            name.contains("internet") || name.contains("data") || name.contains("gb") -> "GB"
+            name.contains("minute") || name.contains("voice") || name.contains("minutes") -> "Min"
+            name.contains("sms") || name.contains("message") -> "SMS"
+            name.contains("unit") -> null
+            else -> null
+        }
+    }
+
     /** Returns null until the balance and the consumption tabs have both arrived. */
     fun parse(items: List<Captured>): LineData? {
         val balance = latest(items, "queryBalance")?.let { obj(it.body) }
@@ -54,7 +129,8 @@ object PortalParser {
             val total = t.num("total") ?: continue
             val used = t.num("used") ?: continue
             val remain = t.num("remain") ?: (total - used)
-            tabs += UnitTab(t.str("tabName") ?: "Usage", t.str("offerName"), total, used, remain, t.long("expireTime"))
+            val name = t.str("tabName") ?: "Usage"
+            tabs += UnitTab(name, t.str("offerName"), total, used, remain, t.long("expireTime"), measureUnit(t, name))
         }
 
         val recharges = ArrayList<Recharge>()
@@ -83,23 +159,29 @@ object PortalParser {
             val list = root?.optJSONObject("body")?.arrayOrNull("offeringList") ?: root?.arrayOrNull("offeringList")
             if (list != null) for (i in 0 until list.length()) {
                 val o = list.optJSONObject(i) ?: continue
+                val ar = o.str("offerArName") ?: o.str("offerArabicName")
                 if (o.optBoolean("main", false) && plan == null) {
-                    plan = Plan(o.str("offerEnName") ?: "Plan", o.long("renewalDate"), o.num("remainingDaysForRenewal")?.toInt())
+                    plan = Plan(
+                        o.str("offerEnName") ?: o.str("offerName") ?: "Plan",
+                        o.long("renewalDate"),
+                        o.num("remainingDaysForRenewal")?.toInt(),
+                        ar,
+                    )
                 } else if (o.optBoolean("addOn", false)) {
                     val price = o.num("price")?.div(MONEY)?.takeIf { it > 0.0 }
-                    addOns += AddOn(o.str("offerEnName") ?: "Add-on", o.long("expiryDate"), price)
+                    addOns += AddOn(o.str("offerEnName") ?: o.str("offerName") ?: "Add-on", o.long("expiryDate"), price, ar)
                 }
             }
         }
-        // Every line the portal lists, not only the first one, so the account screen can show them all.
         val lineArray = latest(items, "getAssociatedLines")?.let { obj(it.body) }?.optJSONObject("body")?.arrayOrNull("AssociatedNumbers")
         val lines = ArrayList<LineRef>()
         if (lineArray != null) for (i in 0 until lineArray.length()) {
             val serv = lineArray.optJSONObject(i)?.str("servNumber") ?: continue
-            lines += LineRef(if (serv.length == 10 && serv.startsWith("1")) "0$serv" else serv)
+            lines += LineRef(normaliseNumber(serv) ?: serv)
         }
+        val active = activeNumber(items) ?: lines.firstOrNull()?.number
         return LineData(
-            number = lines.firstOrNull()?.number,
+            number = active,
             plan = plan,
             balanceEgp = balanceEgp,
             units = tabs,
@@ -107,6 +189,7 @@ object PortalParser {
             addOns = addOns,
             lineCount = lines.size.coerceAtLeast(1),
             lines = lines,
+            subscriberName = subscriberName(items),
         )
     }
 }

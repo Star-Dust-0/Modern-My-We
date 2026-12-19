@@ -52,23 +52,141 @@ jobs:
         with:
           name: modern-my-we-debug-apk
           path: apk
+
       - name: Enable KVM
         run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Python deps
-        run: pip install pillow numpy scipy
-      - name: Emulator screenshots
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 34
-          arch: x86_64
-          target: google_apis
-          profile: pixel_6
-          disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: bash tools/capture.sh
+
+      - name: Capture the demo screens on the Android emulator
+        timeout-minutes: 30
+        env:
+          # The AVD has to be written where the emulator reads it. Without this, avdmanager falls
+          # back to ~/.android/avd and the emulator refuses to start with "Unknown AVD name".
+          ANDROID_AVD_HOME: ${{ runner.temp }}/.android/avd
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          AVDMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager"
+          EMULATOR="$ANDROID_HOME/emulator/emulator"
+          ADB="$ANDROID_HOME/platform-tools/adb"
+          AVD_NAME="screenshot-api35"
+          SYSTEM_IMAGE="system-images;android-35;google_apis;x86_64"
+
+          # The capture script shells out to a bare `adb`, so the tools go on PATH for this shell
+          # and for every later step in the job.
+          export ANDROID_AVD_HOME="$ANDROID_AVD_HOME"
+          mkdir -p "$ANDROID_AVD_HOME"
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          adb version
+
+          echo "Installing the Android 35 system image..."
+          timeout 10m bash -c 'yes | "$1" --install "system-images;android-35;google_apis;x86_64"' _ "$SDKMANAGER"
+
+          echo "Creating the AVD in $ANDROID_AVD_HOME..."
+          echo "no" | "$AVDMANAGER" create avd \
+            --name "$AVD_NAME" \
+            --package "$SYSTEM_IMAGE" \
+            --device "pixel_6" \
+            --force
+
+          # Before anything waits on the device: prove the emulator can see the AVD it was given.
+          if ! "$EMULATOR" -list-avds | grep -qx "$AVD_NAME"; then
+            echo "::error::The emulator cannot see the AVD '$AVD_NAME' that avdmanager just created."
+            echo "emulator -list-avds:"
+            "$EMULATOR" -list-avds || true
+            echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME"
+            ls -la "$ANDROID_AVD_HOME" || true
+            echo "~/.android/avd:"
+            ls -la "$HOME/.android/avd" || true
+            exit 1
+          fi
+          echo "The emulator sees $AVD_NAME."
+
+          nohup "$EMULATOR" -avd "$AVD_NAME" \
+            -no-window -no-audio -no-boot-anim \
+            -camera-back none -camera-front none \
+            -gpu swiftshader_indirect -no-snapshot \
+            > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/emulator.pid"
+
+          echo "Waiting for the emulator device (max 3 minutes)..."
+          timeout 180s "$ADB" wait-for-device || {
+            echo "::error::ADB did not detect the emulator within 3 minutes."
+            cat "$RUNNER_TEMP/emulator.log"
+            exit 1
+          }
+          echo "Waiting for Android boot completion (max 5 minutes)..."
+          for attempt in $(seq 1 60); do
+            booted=$("$ADB" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
+            [ "$booted" = "1" ] && break
+            sleep 5
+          done
+          [ "$("$ADB" shell getprop sys.boot_completed | tr -d '\r')" = "1" ] || {
+            echo "::error::The emulator did not finish booting."
+            cat "$RUNNER_TEMP/emulator.log"
+            exit 1
+          }
+
+          "$ADB" shell settings put global window_animation_scale 0
+          "$ADB" shell settings put global transition_animation_scale 0
+          "$ADB" shell settings put global animator_duration_scale 0
+
+          echo "Capturing the demo screens (max 10 minutes)..."
+          timeout 10m bash tools/capture.sh || {
+            echo "::error::The screenshot capture failed or exceeded 10 minutes."
+            cat "$RUNNER_TEMP/emulator.log"
+            exit 1
+          }
+
+          "$ADB" emu kill || true
+          wait "$(cat "$RUNNER_TEMP/emulator.pid")" || true
+
+      - name: Check that every screen was captured
+        run: |
+          set -euo pipefail
+          missing=0
+          for shot in login verification home usage recharges account \
+                      login_dark verification_dark home_dark usage_dark recharges_dark account_dark \
+                      login_ar verification_ar home_ar usage_ar recharges_ar account_ar; do
+            if [ ! -s "shots/$shot.png" ]; then
+              echo "::error::Missing screenshot: $shot.png"
+              missing=1
+            elif ! file "shots/$shot.png" | grep -q 'PNG image data'; then
+              echo "::error::$shot.png is not a PNG"
+              missing=1
+            fi
+          done
+          [ "$missing" = "0" ] || exit 1
+
+          # A file that exists is not a screen. These two checks are what caught the app crashing
+          # on launch while every frame was still written: the crash trace, and frames that are all
+          # the same picture.
+          if grep -q "FATAL EXCEPTION" shots/crash.txt; then
+            echo "::error::The app crashed while the screens were being captured."
+            head -n 40 shots/crash.txt
+            exit 1
+          fi
+          distinct=$(md5sum shots/*.png | awk '{print $1}' | sort -u | wc -l)
+          echo "$distinct distinct frames"
+          if [ "$distinct" -lt 12 ]; then
+            echo "::error::Only $distinct distinct frames out of 19: the app was not showing different screens."
+            md5sum shots/*.png
+            exit 1
+          fi
+          home=$(md5sum shots/home.png | cut -d' ' -f1)
+          home_dark=$(md5sum shots/home_dark.png | cut -d' ' -f1)
+          home_ar=$(md5sum shots/home_ar.png | cut -d' ' -f1)
+          if [ "$home" = "$home_dark" ] || [ "$home" = "$home_ar" ]; then
+            echo "::error::The home screen looks the same in light, dark and Arabic; the theme is not applied."
+            exit 1
+          fi
+          ls -la shots
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:

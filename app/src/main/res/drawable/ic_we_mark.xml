@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The WE wordmark, drawn as strokes so it stays crisp at any size and takes the icon tint. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="56dp"
+    android:height="56dp"
+    android:viewportWidth="56"
+    android:viewportHeight="56">
+    <!-- w -->
+    <path
+        android:pathData="M11,21 L17,37 L23,27 L29,37 L35,21"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000" />
+    <!-- e: an almost closed ring with the opening at the lower right -->
+    <path
+        android:pathData="M51,28 A8,8 0 1,1 45.6,33.6"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="6"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+    <!-- e: the crossbar -->
+    <path
+        android:pathData="M35,28 L51,28"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="6"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+</vector>

@@ -18,6 +18,7 @@ object Unlock {
         cipher: Cipher,
         title: String,
         subtitle: String,
+        cancel: String,
         onOk: (Cipher) -> Unit,
         onFail: (String) -> Unit,
     ) {
@@ -39,7 +40,7 @@ object Unlock {
             BiometricPrompt.PromptInfo.Builder()
                 .setTitle(title)
                 .setSubtitle(subtitle)
-                .setNegativeButtonText("Cancel")
+                .setNegativeButtonText(cancel)
                 .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
                 .setConfirmationRequired(false)
                 .build(),

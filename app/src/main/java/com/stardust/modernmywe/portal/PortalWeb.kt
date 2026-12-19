@@ -71,6 +71,11 @@ object PortalHooks {
     const val HOME = "https://my.te.eg/"
     /** Read-only page that requests the recharge log itself. Never the recharge or payment pages. */
     const val BALANCE_DETAIL = "https://my.te.eg/echannel/?dl=1#/balance-detail"
+    /** The portal's own pages the app's buttons open. Read-only or the portal's own forms. */
+    const val FORGOT_PASSWORD = "https://my.te.eg/echannel/#/forget-password"
+    const val REGISTER = "https://my.te.eg/echannel/#/register"
+    const val MANAGE_PLAN = "https://my.te.eg/echannel/#/manage-plan"
+    const val RECHARGE = "https://my.te.eg/echannel/#/recharge"
     /** Android WebView user agent the portal is known to accept (confirmed by the portal recon). */
     const val USER_AGENT = "Mozilla/5.0 (Linux; Android 13; SM-A536B Build/TP1A.220624.014; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/120.0.0.0 Mobile Safari/537.36"
     val ALLOWED_HOSTS = setOf("my.te.eg", "captcha.te.eg")
@@ -138,7 +143,17 @@ object PortalHooks {
      * gets it in a way the app cannot see (a blob, or a request that never reaches the interceptor).
      */
     fun fetchImage(url: String): ByteArray? = try {
+        // The allowlist is checked here too: this opens its own connection, so without the check a
+        // URL from the page could send the session cookie to a host the app never agreed to.
+        if (!isAllowed(url)) null else fetchAllowed(url)
+    } catch (e: Exception) {
+        null
+    }
+
+    private fun fetchAllowed(url: String): ByteArray? = try {
         val conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+        // A redirect would carry the cookie to wherever it points, so this connection never follows one.
+        conn.instanceFollowRedirects = false
         CookieManager.getInstance().getCookie(url)?.let { conn.setRequestProperty("Cookie", it) }
         conn.setRequestProperty("User-Agent", USER_AGENT)
         conn.setRequestProperty("Referer", HOME)
@@ -186,6 +201,7 @@ object PortalHooks {
                 if (request.method != "GET") return null
                 return try {
                     val conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+                    conn.instanceFollowRedirects = false
                     CookieManager.getInstance().getCookie(url)?.let { conn.setRequestProperty("Cookie", it) }
                     conn.setRequestProperty("User-Agent", USER_AGENT)
                     conn.setRequestProperty("Referer", HOME)
@@ -251,13 +267,8 @@ object PortalHooks {
     }
 }
 
-/** Runs a snippet in the portal page and hands back its plain result. */
+/** Reads back the plain result of a script the page ran. */
 object Js {
-    fun eval(web: WebView?, script: String, onResult: (String) -> Unit) {
-        if (web == null) { onResult(""); return }
-        web.evaluateJavascript(script) { raw -> onResult(decode(raw)) }
-    }
-
     /** evaluateJavascript wraps a returned string in a JSON string literal. Unwrap it once. */
     fun decode(raw: String?): String {
         if (raw == null || raw == "null" || raw.isEmpty()) return ""

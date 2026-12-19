@@ -46,6 +46,9 @@ shot_verification() {
 
 # Light theme
 shot login --ez demo true --es screen login
+# A mobile's form, a landline's form with the page's own service types, and a sign-in in flight
+shot login_landline --ez demo true --es screen login_landline
+shot login_busy --ez demo true --es screen login_busy
 shot_verification verification
 shot home --ez demo true --es screen home
 shot usage --ez demo true --es screen usage

@@ -214,15 +214,6 @@ fun LoginScreen(
             spinner = busy,
         )
 
-        if (busy) {
-            Spacer(Modifier.height(12.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(Modifier.size(14.dp), color = c.primary, strokeWidth = 2.dp)
-                Spacer(Modifier.width(8.dp))
-                Body(stageText(stage), 13f, c.sec, FontWeight.Medium)
-            }
-        }
-
         Spacer(Modifier.height(18.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             Body(stringResource(R.string.no_account), 14f, c.sec)
@@ -245,6 +236,12 @@ fun LoginScreen(
         Spacer(Modifier.height(22.dp))
         DisclaimerBox()
         Spacer(Modifier.height(28.dp))
+    }
+
+    // A number change can empty the list while the sheet is up (a mobile has no types at all);
+    // the sheet goes with it instead of sitting there with the previous line's numbers.
+    LaunchedEffect(serviceTypes, readingTypes) {
+        if (sheetOpen && serviceTypes.isEmpty() && !readingTypes) sheetOpen = false
     }
 
     if (sheetOpen) {
@@ -629,14 +626,6 @@ fun VerificationScreen(
                 onDone = onConfirm,
                 focusRequester = codeFocus,
             )
-            if (busy) {
-                Spacer(Modifier.height(10.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(Modifier.size(14.dp), color = c.primary, strokeWidth = 2.dp)
-                    Spacer(Modifier.width(8.dp))
-                    Body(stageText(stage), 13f, c.sec, FontWeight.Medium)
-                }
-            }
             Spacer(Modifier.height(12.dp))
             PrimaryCta(
                 text = stringResource(if (busy) R.string.signing_in else R.string.confirm),

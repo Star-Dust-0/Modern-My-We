@@ -150,7 +150,7 @@ jobs:
         run: |
           set -euo pipefail
           missing=0
-          for shot in login verification home usage recharges account \
+          for shot in login login_landline login_busy verification home usage recharges account \
                       login_dark verification_dark home_dark usage_dark recharges_dark account_dark \
                       login_ar verification_ar home_ar usage_ar recharges_ar account_ar; do
             if [ ! -s "shots/$shot.png" ]; then

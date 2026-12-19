@@ -160,16 +160,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             _state.update {
                 it.copy(
                     phase = when (launch.screen) {
-                        "login", "login_error" -> AppPhase.Login
+                        "login", "login_error", "login_landline", "login_busy" -> AppPhase.Login
                         "unlock" -> AppPhase.Locked
                         else -> AppPhase.Ready
                     },
                     lineData = Demos.line(),
                     captcha = if (launch.screen == "login_error") Demos.captcha()?.let { CaptchaData(it) } else null,
-                    number = if (launch.screen.startsWith("login")) "01500000000" else it.number,
-                    // The demo line is a mobile, and a mobile's form has no service-type list at all.
-                    serviceTypes = emptyList(),
-                    serviceType = null,
+                    // A mobile's form has no service-type list at all; the landline screen is the one
+                    // that shows it, with the page's own words.
+                    number = when {
+                        launch.screen == "login_landline" -> "0230000000"
+                        launch.screen.startsWith("login") -> "01500000000"
+                        else -> it.number
+                    },
+                    serviceTypes = if (launch.screen == "login_landline") Demos.serviceTypes() else emptyList(),
+                    serviceType = if (launch.screen == "login_landline") Demos.serviceTypes().firstOrNull() else null,
+                    busy = launch.screen == "login_busy",
                     error = if (launch.screen == "login_error") AppError(AppErrorKind.CodeNotAccepted) else null,
                 )
             }
@@ -281,7 +287,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         typeWatch = null
         session = creds
         _state.update { it.copy(busy = true, error = null, captcha = null, code = "") }
-        viewModelScope.launch { applyResult(controller.signIn(creds.number, creds.password, serviceType)) }
+        viewModelScope.launch {
+            applyResult(
+                controller.signIn(
+                    creds.number, creds.password, serviceType,
+                    lookForServiceTypes = !isMobileLine(creds.number),
+                ),
+            )
+        }
     }
 
     private fun submitCode() {

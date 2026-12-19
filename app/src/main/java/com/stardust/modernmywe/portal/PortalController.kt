@@ -203,7 +203,12 @@ class PortalController(private val bridge: PortalBridge) {
      * Opens the portal, signs in with the page's own form, and reports what happened. A live
      * session answers with data straight away; an expired one shows the form, which is filled here.
      */
-    suspend fun signIn(number: String, password: String, serviceType: String? = null): PortalResult {
+    suspend fun signIn(
+        number: String,
+        password: String,
+        serviceType: String? = null,
+        lookForServiceTypes: Boolean = true,
+    ): PortalResult {
         val w = awaitPage(PAGE_MS) ?: return PortalResult.Failed(PortalError.NoPage)
         bridge.clear()
         bridge.clearCaptcha()
@@ -251,7 +256,9 @@ class PortalController(private val bridge: PortalBridge) {
 
             // 3. The service type, when the page offers one. Its own list is read, never guessed;
             //    without a choice the user is asked, and the same call comes back with it.
-            val offered = readServiceTypes()
+            // A mobile line's form has no service-type list, so the page is not asked for one: the
+            // selector on a page left over from a landline would hand back that line's numbers.
+            val offered = if (lookForServiceTypes) readServiceTypes() else emptyList()
             if (offered.isNotEmpty()) {
                 if (serviceType == null) {
                     stage(WorkStage.Idle)

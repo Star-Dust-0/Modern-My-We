@@ -3,11 +3,13 @@ package com.stardust.modernmywe.portal
 import android.webkit.CookieManager
 import android.util.Log
 import android.webkit.WebView
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import kotlin.coroutines.resume
@@ -156,7 +158,7 @@ class PortalController(private val bridge: PortalBridge) {
     }
 
     /** The verification picture: the page's own image, taken either from its data URL or its bytes. */
-    private fun captchaBytes(state: JSONObject?): ByteArray? {
+    private suspend fun captchaBytes(state: JSONObject?): ByteArray? {
         val dataUrl = state?.optString("img").orEmpty()
         android.util.Log.i("MMW", "captcha: img=${dataUrl.take(24)} url=${state?.optString("imgUrl").orEmpty().take(90)} bridge=${bridge.captcha.value?.size ?: 0}")
         if (dataUrl.startsWith("data:image")) {
@@ -170,9 +172,11 @@ class PortalController(private val bridge: PortalBridge) {
             }
         }
         bridge.captcha.value?.let { return it }
-        // Last resort: fetch the page's own picture URL with the page's own cookies.
+        // Last resort: fetch the page's own picture URL with the page's own cookies. The fetch is a
+        // network call, so it runs off the main thread; on it, the request threw and the picture was
+        // silently dropped.
         val url = state?.optString("imgUrl").orEmpty()
-        if (url.startsWith("https://")) return PortalHooks.fetchImage(url)
+        if (url.startsWith("https://")) return withContext(Dispatchers.IO) { PortalHooks.fetchImage(url) }
         return null
     }
 
@@ -451,9 +455,12 @@ class PortalController(private val bridge: PortalBridge) {
         val w = web ?: return false
         bridge.clear()
         bridge.setFailed(false)
-        // The page is loaded when the app starts and again while he types; reloading it here would
-        // throw away a page that is already showing the form.
-        if (!formReady()) w.loadUrl(PortalHooks.HOME)
+        // The sign-in form on screen means the session is gone: waiting for data that cannot come
+        // would sit out the whole window before failing. Say so at once and let the caller sign in
+        // again in the background.
+        if (formReady()) return false
+        // Otherwise the page is on the account already; reloading it asks the portal for its data again.
+        w.reload()
         return waitFor(STEP_MS) { hasData() || bridge.failed.value } && hasData()
     }
 
@@ -495,8 +502,7 @@ class PortalController(private val bridge: PortalBridge) {
         private const val SERVICE_FIND_MS = 8_000L
 
         /** How long the app keeps listening for that selector on a slow phone connection. */
-        private const val SERVICE_WATCH_MS = 300_000L
-        private const val SERVICE_WATCH_STEP_MS = 3_000L
+        private const val SERVICE_WATCH_MS = 45_000L
 
         /** Inside the watch the selector is polled, so one look does not need the long budget. */
         private const val WATCH_FIND_MS = 3_000L

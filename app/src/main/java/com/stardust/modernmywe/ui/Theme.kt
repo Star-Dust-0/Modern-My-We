@@ -40,17 +40,8 @@ data class AppColors(
     val surfaceVariant: Color,
     val primaryContainerText: Color,
     val pillBorder: Color,
-) {
-    // Old names kept only while the screens are migrated to the new tokens; each points at its token.
-    val blue: Color get() = primary
-    val onBlue: Color get() = onPrimary
-    val blueSoft: Color get() = primarySoft
-    val barTrack: Color get() = card
-    val dot: Color get() = divider
-    val navIcon: Color get() = ter
-    val orange: Color get() = primary
-    val orangeSoft: Color get() = primarySoft
-}
+)
+
 
 val LightColors = AppColors(
     bg = Color(0xFFF7F7F9),

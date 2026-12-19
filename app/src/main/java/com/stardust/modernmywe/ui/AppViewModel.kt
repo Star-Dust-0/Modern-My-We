@@ -461,7 +461,25 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(selectedLineIndex = i) }
         if (!same) {
             controller.openSite()
-            _state.update { it.copy(showSite = true, note = AppNote.SwitchLine) }
+            _state.update { it.copy(showSite = true, switchingLine = true, note = AppNote.SwitchLine) }
+        }
+    }
+
+    /**
+     * The user switched the line on the portal's own page: the answers the bridge kept belong to the
+     * old line, so they are dropped and the page is asked for the new line's data.
+     */
+    fun finishSwitch() {
+        bridge.clear()
+        rechargeRequested = false
+        _state.update { it.copy(showSite = false, switchingLine = false, lineData = null, isRefreshing = true) }
+        controller.openSite()
+        viewModelScope.launch {
+            val creds = session
+            if (creds != null) {
+                applyResult(controller.signIn(creds.number, creds.password, creds.serviceType))
+            }
+            _state.update { it.copy(isRefreshing = false) }
         }
     }
 

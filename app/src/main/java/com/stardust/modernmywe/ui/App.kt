@@ -128,6 +128,8 @@ private fun AppContent(launch: Launch, dark: Boolean, vm: AppViewModel, s: AppUi
                 SiteBar(
                     onClose = { vm.closeSite() },
                     onReload = { vm.reloadSite() },
+                    switching = s.switchingLine,
+                    onSwitchDone = { vm.finishSwitch() },
                 )
                 Box(Modifier.fillMaxSize()) {
                     // The WebView itself is the AndroidView above; this only holds its place.
@@ -250,7 +252,12 @@ private fun AppContent(launch: Launch, dark: Boolean, vm: AppViewModel, s: AppUi
 
 /** The bar over the embedded portal: close, the host with its lock, and a reload. */
 @Composable
-private fun SiteBar(onClose: () -> Unit, onReload: () -> Unit) {
+private fun SiteBar(
+    onClose: () -> Unit,
+    onReload: () -> Unit,
+    switching: Boolean = false,
+    onSwitchDone: () -> Unit = {},
+) {
     val c = appColors()
     val closeLabel = stringResource(R.string.close)
     val reloadLabel = stringResource(R.string.site_reload)
@@ -281,14 +288,23 @@ private fun SiteBar(onClose: () -> Unit, onReload: () -> Unit) {
             Box(Modifier.size(6.dp))
             Body(stringResource(R.string.site_https), 11f, c.sec)
         }
-        Clickable(onClick = onReload, modifier = Modifier.size(44.dp).semantics { contentDescription = reloadLabel }) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Icon(
-                    painterResource(Oui.refresh),
-                    contentDescription = null,
-                    tint = c.ink,
-                    modifier = Modifier.size(20.dp),
-                )
+        Clickable(
+            onClick = if (switching) onSwitchDone else onReload,
+            modifier = Modifier.size(44.dp).semantics { contentDescription = reloadLabel },
+        ) {
+            if (switching) {
+                Box(Modifier.padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+                    Body(stringResource(R.string.switch_done_refresh), 13f, c.primary, FontWeight.SemiBold)
+                }
+            } else {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Icon(
+                        painterResource(Oui.refresh),
+                        contentDescription = null,
+                        tint = c.ink,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
             }
         }
     }

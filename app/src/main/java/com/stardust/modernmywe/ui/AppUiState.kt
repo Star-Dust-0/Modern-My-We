@@ -79,4 +79,6 @@ data class AppUiState(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     /** Whether "remember me" is on, so a successful sign-in may be saved behind the fingerprint. */
     val rememberMe: Boolean = true,
+    /** True while the embedded site is open because the user asked to switch lines. */
+    val switchingLine: Boolean = false,
 )

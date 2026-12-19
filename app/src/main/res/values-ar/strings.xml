@@ -169,4 +169,5 @@
     <string name="biometric_unlock_subtitle">البصمة علشان تفتح خطك</string>
     <string name="biometric_save_title">احفظ الخط ده</string>
     <string name="biometric_save_subtitle">افتح القفل علشان نحفظ دخولك على الموبايل</string>
+    <string name="switch_done_refresh">تم التبديل — تحديث</string>
 </resources>

@@ -253,7 +253,15 @@ class PortalController(private val bridge: PortalBridge) {
                     stage(WorkStage.Idle)
                     return@withTimeoutOrNull PortalResult.NeedsServiceType(offered)
                 }
-                eval(LoginJs.serviceChoose(serviceType))
+                val picked = try { JSONObject(eval(LoginJs.serviceChoose(serviceType))) } catch (e: Exception) { null }
+                if (picked?.optBoolean("picked") != true) {
+                    // The list can close between opening it and choosing: open it once more and choose
+                    // again, instead of typing the password with no service type picked.
+                    Log.i(TAG, "service type: the list closed before the choice landed; opening it again")
+                    eval(LoginJs.SERVICE_OPEN)
+                    delay(SETTLE_MS)
+                    eval(LoginJs.serviceChoose(serviceType))
+                }
                 delay(SETTLE_MS)
             }
 

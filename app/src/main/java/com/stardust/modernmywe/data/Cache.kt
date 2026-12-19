@@ -30,7 +30,8 @@ object LineCache {
         prefs(context).edit().remove(KEY).apply()
     }
 
-    private fun encode(d: LineData, atMillis: Long): String {
+    /** Pure JSON codec for the cached line, so it can be tested without a device. */
+    internal fun encode(d: LineData, atMillis: Long): String {
         val root = JSONObject()
         root.put("at", atMillis)
         d.number?.let { root.put("number", it) }
@@ -83,7 +84,7 @@ object LineCache {
         return root.toString()
     }
 
-    private fun decode(raw: String): CachedLine? {
+    internal fun decode(raw: String): CachedLine? {
         val root = JSONObject(raw)
         val at = root.optLong("at", 0L)
         if (at <= 0L) return null

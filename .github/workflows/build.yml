@@ -162,6 +162,29 @@ jobs:
             fi
           done
           [ "$missing" = "0" ] || exit 1
+
+          # A file that exists is not a screen. These two checks are what caught the app crashing
+          # on launch while every frame was still written: the crash trace, and frames that are all
+          # the same picture.
+          if grep -q "FATAL EXCEPTION" shots/crash.txt; then
+            echo "::error::The app crashed while the screens were being captured."
+            head -n 40 shots/crash.txt
+            exit 1
+          fi
+          distinct=$(md5sum shots/*.png | awk '{print $1}' | sort -u | wc -l)
+          echo "$distinct distinct frames"
+          if [ "$distinct" -lt 12 ]; then
+            echo "::error::Only $distinct distinct frames out of 19: the app was not showing different screens."
+            md5sum shots/*.png
+            exit 1
+          fi
+          home=$(md5sum shots/home.png | cut -d' ' -f1)
+          home_dark=$(md5sum shots/home_dark.png | cut -d' ' -f1)
+          home_ar=$(md5sum shots/home_ar.png | cut -d' ' -f1)
+          if [ "$home" = "$home_dark" ] || [ "$home" = "$home_ar" ]; then
+            echo "::error::The home screen looks the same in light, dark and Arabic; the theme is not applied."
+            exit 1
+          fi
           ls -la shots
 
       - uses: actions/upload-artifact@v4

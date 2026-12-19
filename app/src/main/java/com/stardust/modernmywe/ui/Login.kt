@@ -261,8 +261,10 @@ private fun BrandRow() {
     val c = appColors()
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(56.dp).clip(CircleShape).background(c.primary), contentAlignment = Alignment.Center) {
+            // The monochrome layer of the launcher icon is the WE mark; the adaptive-icon XML is a
+            // bitmap layer, so the raster is used directly (painterResource cannot draw that XML).
             Icon(
-                painterResource(R.drawable.ic_launcher_monochrome),
+                painterResource(R.drawable.my_we_launcher_monochrome_layer),
                 contentDescription = null,
                 tint = c.onPrimary,
                 modifier = Modifier.size(34.dp),

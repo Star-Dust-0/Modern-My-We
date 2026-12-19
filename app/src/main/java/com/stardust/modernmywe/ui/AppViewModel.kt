@@ -500,4 +500,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun cancelCaptcha() {
         _state.update { it.copy(captcha = null, code = "", error = null) }
     }
+
+    /**
+     * The account screen's fingerprint row: it turns the saved sign-in off when one exists, and
+     * otherwise sends the user to the sign-in screen where "remember me" can turn it on.
+     */
+    fun toggleBiometric() {
+        val app = getApplication<Application>()
+        if (_state.value.hasSavedCreds) {
+            Vault.wipe(app)
+            _state.update { it.copy(hasSavedCreds = false, note = AppNote.SignedOut) }
+        } else {
+            usePassword()
+        }
+    }
 }

@@ -29,20 +29,6 @@ except to WE, and it is stored encrypted behind your fingerprint only if you ask
 | **Light, dark and Arabic** | The WE purple design in a light theme and an OLED black dark theme, in Arabic and English, right to left and left to right. |
 | **Private by design** | Only WE's own addresses are loaded, third-party cookies are off, and the app reads the account without changing anything in it. |
 
-## Screens
-
-| Home | Home, dark | Plan |
-| --- | --- | --- |
-| ![Home](docs/screenshots/home.png) | ![Home in dark](docs/screenshots/home_dark.png) | ![Plan](docs/screenshots/usage.png) |
-
-| Reports | More | Sign in, Arabic |
-| --- | --- | --- |
-| ![Reports](docs/screenshots/recharges.png) | ![More](docs/screenshots/account.png) | ![Sign in in Arabic](docs/screenshots/login_ar.png) |
-
-| Verification | Verification, dark |
-| --- | --- |
-| ![Verification](docs/screenshots/verification.png) | ![Verification in dark](docs/screenshots/verification_dark.png) |
-
 ## Download
 
 The signed APK is on the [releases page](https://github.com/Star-Dust-0/Modern-My-We/releases/latest).

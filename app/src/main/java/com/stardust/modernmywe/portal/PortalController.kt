@@ -127,14 +127,18 @@ class PortalController(private val bridge: PortalBridge) {
             val failed = (no.isNotEmpty() && no != "0") || (ret.isNotEmpty() && ret != "0" && ret != "9999")
             if (!failed) return null
             android.util.Log.i("MMW", "portal refused the sign-in: errorNo=$no retCode=$ret")
+            // The code travels with the sentence: it is the only thing that names the portal's own
+            // reason, and the sentence alone ("Login timeout, please login again.") says nothing
+            // about which check turned the sign-in down.
+            val withCode = if (msg.isBlank()) msg else msg + " (" + no + ")"
             when {
                 // The portal's own sentence is the best thing to show when it sent one.
-                msg.isNotBlank() -> Refusal(PortalError.Rejected, msg)
+                msg.isNotBlank() -> Refusal(PortalError.Rejected, withCode)
                 // Codes in the portal's sign-in family mean the number or the password is wrong.
                 // Only one of them has been seen in full (60301023110815001), so the family is
                 // matched by its leading digits and everything else falls to the general sentence.
-                no.startsWith("6030102311") -> Refusal(PortalError.WrongCredentials)
-                else -> Refusal(PortalError.Refused)
+                no.startsWith("6030102311") -> Refusal(PortalError.WrongCredentials, "(" + no + ")")
+                else -> Refusal(PortalError.Refused, "(" + no + ")")
             }
         } catch (e: Exception) {
             null

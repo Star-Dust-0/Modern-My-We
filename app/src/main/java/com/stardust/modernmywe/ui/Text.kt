@@ -5,6 +5,10 @@ import androidx.compose.ui.res.stringResource
 import com.stardust.modernmywe.R
 
 /** Turns a failure into words the user can act on, in the phone's language. */
+/** The portal's own code, when it sent one, so a failure can be named instead of guessed at. */
+private fun withCode(text: String, code: String?): String =
+    if (code.isNullOrBlank()) text else text + " " + code
+
 @Composable
 fun errorText(e: AppError?): String? = when (e?.kind) {
     null -> null
@@ -17,8 +21,8 @@ fun errorText(e: AppError?): String? = when (e?.kind) {
     AppErrorKind.InvalidNumber -> stringResource(R.string.invalid_number)
     AppErrorKind.ChooseServiceType -> stringResource(R.string.err_choose_type)
     AppErrorKind.PortalChanged -> stringResource(R.string.err_portal_changed)
-    AppErrorKind.WrongCredentials -> stringResource(R.string.err_wrong_credentials)
-    AppErrorKind.Refused -> stringResource(R.string.err_refused)
+    AppErrorKind.WrongCredentials -> withCode(stringResource(R.string.err_wrong_credentials), e.detail)
+    AppErrorKind.Refused -> withCode(stringResource(R.string.err_refused), e.detail)
     AppErrorKind.Rejected -> e.detail?.takeIf { it.isNotBlank() } ?: stringResource(R.string.err_rejected)
     AppErrorKind.FingerprintsChanged -> stringResource(R.string.err_fingerprints)
     AppErrorKind.VaultUnreadable -> stringResource(R.string.err_unreadable)

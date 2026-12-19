@@ -12,7 +12,7 @@ class ParserNewFieldsTest {
         Captured("POST", "https://my.te.eg/echannel/service/$path", status, body, 1_700_000_000_000, request)
 
     private val balance =
-        "{\"header\":{\"retCode\":\"0\"},\"body\":{\"balanceInfo\":[{\"totalAmount\":342218}],\"servNumber\":\"01503015721\"}}"
+        "{\"header\":{\"retCode\":\"0\"},\"body\":{\"balanceInfo\":[{\"totalAmount\":342218}],\"servNumber\":\"01500000000\"}}"
 
     private val units =
         "{\"header\":{\"retCode\":\"0\"},\"body\":[" +
@@ -28,7 +28,7 @@ class ParserNewFieldsTest {
 
     private val lines =
         "{\"header\":{\"retCode\":\"0\"},\"body\":{\"AssociatedNumbers\":[" +
-            "{\"servNumber\":\"1503015721\"},{\"servNumber\":\"1509999999\"}" +
+            "{\"servNumber\":\"1500000000\"},{\"servNumber\":\"1511111111\"}" +
             "]}}"
 
     @Test
@@ -55,7 +55,7 @@ class ParserNewFieldsTest {
 
     @Test
     fun subscriberNameIsReadFromTheAnswers() {
-        val withName = "{\"header\":{\"retCode\":\"0\"},\"body\":{\"subscriberName\":\"Mohamed Elnaggar\"}}"
+        val withName = "{\"header\":{\"retCode\":\"0\"},\"body\":{\"subscriberName\":\"Ahmed Mostafa\"}}"
         val data = PortalParser.parse(
             listOf(
                 captured("queryBalance", balance),
@@ -63,7 +63,7 @@ class ParserNewFieldsTest {
                 captured("userAuthenticate", withName),
             ),
         )
-        assertEquals("Mohamed Elnaggar", data!!.subscriberName)
+        assertEquals("Ahmed Mostafa", data!!.subscriberName)
     }
 
     @Test
@@ -74,7 +74,7 @@ class ParserNewFieldsTest {
 
     @Test
     fun theActiveLineIsTheSecondOneWhenTheRequestNamedIt() {
-        val request = "{\"msisdn\":\"01509999999\"}"
+        val request = "{\"msisdn\":\"01511111111\"}"
         val data = PortalParser.parse(
             listOf(
                 captured("getAssociatedLines", lines),
@@ -83,7 +83,7 @@ class ParserNewFieldsTest {
             ),
         )
         assertEquals(2, data!!.lines.size)
-        assertEquals("01509999999", data.number)
+        assertEquals("01511111111", data.number)
     }
 
     @Test
@@ -96,6 +96,6 @@ class ParserNewFieldsTest {
                 captured("queryFreeUnit", units),
             ),
         )
-        assertEquals("01503015721", data!!.number)
+        assertEquals("01500000000", data!!.number)
     }
 }

@@ -35,7 +35,7 @@ class PortalParserTest {
     """.trimIndent()
 
     private val linesBody = """
-        {"header":{"retCode":"0"},"body":{"AssociatedNumbers":[{"servNumber":"1503015721"}]}}
+        {"header":{"retCode":"0"},"body":{"AssociatedNumbers":[{"servNumber":"1500000000"}]}}
     """.trimIndent()
 
     @Test
@@ -51,7 +51,7 @@ class PortalParserTest {
         )
         assertNotNull(data)
         data!!
-        assertEquals("01503015721", data.number)
+        assertEquals("01500000000", data.number)
         assertEquals(34.2218, data.balanceEgp!!, 0.00001)
         assertEquals(1, data.units.size)
         assertEquals("Units", data.units[0].name)
@@ -136,7 +136,7 @@ class PortalParserTest {
     @Test
     fun everyAssociatedLineIsExposed() {
         val two = """{"header":{"retCode":"0"},"body":{"AssociatedNumbers":[
-            {"servNumber":"1503015721"},{"servNumber":"1509999999"}
+            {"servNumber":"1500000000"},{"servNumber":"1511111111"}
         ]}}"""
         val data = PortalParser.parse(
             listOf(
@@ -146,10 +146,10 @@ class PortalParserTest {
             ),
         )
         assertEquals(2, data!!.lines.size)
-        assertEquals("01503015721", data.lines[0].number)
-        assertEquals("01509999999", data.lines[1].number)
+        assertEquals("01500000000", data.lines[0].number)
+        assertEquals("01511111111", data.lines[1].number)
         assertEquals(2, data.lineCount)
-        assertEquals("01503015721", data.number)
+        assertEquals("01500000000", data.number)
     }
 
     @Test

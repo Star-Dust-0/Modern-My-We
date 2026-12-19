@@ -9,7 +9,7 @@ import org.junit.Test
 class LineCacheTest {
 
     private val data = LineData(
-        number = "01503015721",
+        number = "01500000000",
         plan = Plan("WE Gold 70", 1798754400000L, 28, "وي جولد ٧٠"),
         balanceEgp = 1.2,
         units = listOf(
@@ -19,8 +19,8 @@ class LineCacheTest {
         recharges = listOf(Recharge(50.0, 1797262880000L, 1.2)),
         addOns = listOf(AddOn("Extra data", 1797522082000L, 10.0, "داتا إضافية")),
         lineCount = 2,
-        lines = listOf(LineRef("01503015721"), LineRef("01509999999")),
-        subscriberName = "Mohamed Elnaggar",
+        lines = listOf(LineRef("01500000000"), LineRef("01511111111")),
+        subscriberName = "Ahmed Mostafa",
     )
 
     @Test
@@ -28,8 +28,8 @@ class LineCacheTest {
         val raw = LineCache.encode(data, 1_700_000_000_000L)
         val back = LineCache.decode(raw)!!
         assertEquals(1_700_000_000_000L, back.atMillis)
-        assertEquals("01503015721", back.data.number)
-        assertEquals("Mohamed Elnaggar", back.data.subscriberName)
+        assertEquals("01500000000", back.data.number)
+        assertEquals("Ahmed Mostafa", back.data.subscriberName)
         assertEquals("وي جولد ٧٠", back.data.plan?.nameAr)
         assertEquals(28, back.data.plan?.daysToRenewal)
         assertEquals("GB", back.data.units[0].measureUnit)

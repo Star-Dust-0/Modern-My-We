@@ -166,14 +166,31 @@ private fun AppContent(launch: Launch, dark: Boolean, vm: AppViewModel, s: AppUi
                                     onBranch = { vm.openBranchLocator() },
                                     onSwitchLine = { vm.selectTab(3) },
                                 )
-                                1 -> UsageScreen(data) { vm.selectTab(0) }
-                                2 -> RechargesScreen(data)
+                                1 -> UsageScreen(
+                                    data,
+                                    onBack = { vm.selectTab(0) },
+                                    onManagePlan = { vm.openManagePlan() },
+                                    onBrowseAddOns = { vm.openManagePlan() },
+                                )
+                                2 -> RechargesScreen(
+                                    d = data,
+                                    refreshing = s.isRefreshing,
+                                    onRefresh = { vm.refresh() },
+                                    onRecharge = { vm.openRechargePage() },
+                                )
                                 else -> AccountScreen(
                                     d = data,
                                     hasSavedCreds = s.hasSavedCreds,
                                     onOpenSite = { vm.openSite() },
                                     onSignOut = { vm.signOut() },
                                     onSelectLine = { vm.selectLine(it) },
+                                    themeMode = s.themeMode,
+                                    onTheme = { vm.setTheme(it) },
+                                    onRefresh = { vm.refresh() },
+                                    onBranch = { vm.openBranchLocator() },
+                                    onRechargeLog = { vm.selectTab(2) },
+                                    onRechargeOnSite = { vm.openRechargePage() },
+                                    onBiometric = { vm.toggleBiometric() },
                                 )
                             }
                         }

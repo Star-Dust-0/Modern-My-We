@@ -17,7 +17,12 @@ object PortalParser {
     private const val MONEY = 10000.0
 
     /** The keys a portal response or request uses for the number it is about, in order of trust. */
-    private val NUMBER_KEYS = listOf("servNumber", "msisdn", "serviceNumber", "acctId", "accountNumber")
+    /**
+     * The keys a portal response uses for the service number. An account id is not one of them: the
+     * balance answer carries acctId, and reading it as the line number put an account id on the home
+     * screen instead of the number the line actually is.
+     */
+    private val NUMBER_KEYS = listOf("servNumber", "msisdn", "serviceNumber")
 
     /** The keys a portal response uses for the account holder's name. */
     private val NAME_KEYS = listOf("subscriberName", "custName", "customerName", "subscriberArabicName", "nameAr", "name")

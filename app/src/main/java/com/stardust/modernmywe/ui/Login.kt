@@ -345,16 +345,12 @@ fun OpeningScreen(stage: WorkStage, number: String, onCancel: () -> Unit) {
 private fun BrandRow() {
     val c = appColors()
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(56.dp).clip(CircleShape).background(c.primary), contentAlignment = Alignment.Center) {
-            // A drawn WE mark, not the launcher raster: it fills the circle and takes the icon tint,
-            // so it reads the same in both themes and is never mirrored by the layout direction.
-            Icon(
-                painterResource(R.drawable.ic_we_mark),
-                contentDescription = null,
-                tint = c.onPrimary,
-                modifier = Modifier.size(38.dp),
-            )
-        }
+        // WE's own mark, taken as the file their site serves (their 168 px icon), not redrawn here.
+        Image(
+            painterResource(R.drawable.we_mark),
+            contentDescription = null,
+            modifier = Modifier.size(56.dp).clip(CircleShape),
+        )
         Spacer(Modifier.width(12.dp))
         Column {
             Body(stringResource(R.string.app_name), 18f, c.ink, FontWeight.Bold)

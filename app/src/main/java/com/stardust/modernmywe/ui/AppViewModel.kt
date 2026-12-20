@@ -365,10 +365,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val data = _state.value.lineData
                     ?: withTimeoutOrNull(DATA_WAIT_MS) { state.first { it.lineData != null }.lineData }
                 if (data == null) {
+                    // A stall says what it saw, in one line: how many of the portal's answers came
+                    // back and which one was last, so the card names the point it stopped at.
+                    val seen = bridge.responses.value
+                    val last = seen.lastOrNull()?.url?.substringAfterLast('/') ?: "none"
+                    val why = "signed in, no account data: " + seen.size + " answers, last " + last
                     _state.update {
                         it.copy(
                             phase = AppPhase.Login, busy = false, stage = WorkStage.Idle,
-                            error = AppError(AppErrorKind.NoAnswer),
+                            error = AppError(AppErrorKind.Rejected, why),
                         )
                     }
                     return

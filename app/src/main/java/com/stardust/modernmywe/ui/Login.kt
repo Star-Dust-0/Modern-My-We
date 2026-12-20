@@ -305,17 +305,11 @@ fun OpeningScreen(stage: WorkStage, number: String, onCancel: () -> Unit) {
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box(
-                Modifier.size(76.dp).clip(CircleShape).background(c.primary),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    painterResource(R.drawable.ic_we_mark),
-                    contentDescription = null,
-                    tint = c.onPrimary,
-                    modifier = Modifier.size(46.dp),
-                )
-            }
+            Image(
+                painterResource(R.drawable.we_mark),
+                contentDescription = null,
+                modifier = Modifier.size(76.dp).clip(CircleShape),
+            )
             Spacer(Modifier.height(22.dp))
             Body(stringResource(R.string.opening_title), 20f, c.ink, FontWeight.Bold, align = TextAlign.Center)
             Spacer(Modifier.height(8.dp))

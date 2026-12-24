@@ -92,7 +92,12 @@ class PortalController(private val bridge: PortalBridge) {
     fun hasData(): Boolean = hasData(bridge.responses.value)
 
     private fun hasData(items: List<Captured>): Boolean =
-        items.any { it.url.contains("queryFreeUnit") } && items.any { it.url.contains("queryBalance") }
+        // A landline or a postpaid account may never send queryFreeUnit, so any of the account's
+        // own answers counts as data: waiting for a pair that will not come is the old stall.
+        items.any {
+            it.url.contains("queryFreeUnit") || it.url.contains("queryBalance") ||
+                it.url.contains("getSubscribedOfferings")
+        }
 
     // ---- talking to the page -------------------------------------------------------------
 
@@ -463,8 +468,12 @@ class PortalController(private val bridge: PortalBridge) {
         // would sit out the whole window before failing. Say so at once and let the caller sign in
         // again in the background.
         if (formReady()) return false
-        // Otherwise the page is on the account already; reloading it asks the portal for its data again.
-        w.reload()
+        // The page may be sitting on one of its own sub-routes (the recharge log, a plan page, the
+        // recharge page). Reloading that route never asks for the dashboard's data, so the app
+        // pulled a page that could not answer and fell back to a full sign-in. Load the dashboard.
+        val here = w.url.orEmpty()
+        val onSubRoute = SUB_ROUTES.any { here.contains(it) }
+        if (onSubRoute) w.loadUrl(PortalHooks.HOME) else w.reload()
         return waitFor(STEP_MS) { hasData() || bridge.failed.value } && hasData()
     }
 
@@ -491,6 +500,8 @@ class PortalController(private val bridge: PortalBridge) {
     }
 
     companion object {
+        /** The portal's own sub-routes, whose page never carries the dashboard's answers. */
+        private val SUB_ROUTES = listOf("balance-detail", "manage-plan", "recharge", "offers", "invoice")
         private const val PAGE_MS = 8_000L
         /** The whole attempt. The portal's page is a large app and can take a while on a phone. */
         private const val ATTEMPT_MS = 90_000L

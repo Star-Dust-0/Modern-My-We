@@ -80,27 +80,32 @@ class PortalParserTest {
     }
 
     @Test
-    fun missingBalanceReturnsNull() {
-        assertNull(PortalParser.parse(listOf(captured("queryFreeUnit", unitsBody))))
+    fun theConsumptionTabsAloneAreEnough() {
+        // A landline or a postpaid line can answer queryFreeUnit without ever sending a balance.
+        val data = PortalParser.parse(listOf(captured("queryFreeUnit", unitsBody)))
+        assertNotNull(data)
+        assertNull(data!!.balanceEgp)
+        assertEquals(1, data.units.size)
     }
 
     @Test
-    fun nonZeroRetCodeReturnsNull() {
+    fun nothingAcceptedReturnsNull() {
         val bad = """{"header":{"retCode":"1"},"body":{"balanceInfo":[{"totalAmount":1}]}}"""
+        val badUnits = """{"header":{"retCode":"1"},"body":[]}"""
         assertNull(
             PortalParser.parse(
-                listOf(captured("queryBalance", bad), captured("queryFreeUnit", unitsBody)),
+                listOf(captured("queryBalance", bad), captured("queryFreeUnit", badUnits)),
             ),
         )
     }
 
     @Test
-    fun malformedJsonReturnsNull() {
-        assertNull(
-            PortalParser.parse(
-                listOf(captured("queryBalance", "{not json"), captured("queryFreeUnit", unitsBody)),
-            ),
+    fun aMalformedAnswerIsSkippedInsteadOfTakingTheAccountWithIt() {
+        val data = PortalParser.parse(
+            listOf(captured("queryBalance", "{not json"), captured("queryFreeUnit", unitsBody)),
         )
+        assertNotNull(data)
+        assertNull(data!!.balanceEgp)
     }
 
     @Test
@@ -153,13 +158,14 @@ class PortalParserTest {
     }
 
     @Test
-    fun errorResponsesAreIgnored() {
+    fun aRefusedBalanceDoesNotHideTheTabs() {
         val data = PortalParser.parse(
             listOf(
                 captured("queryBalance", balanceBody, status = 500),
                 captured("queryFreeUnit", unitsBody),
             ),
         )
-        assertNull(data)
+        assertNotNull(data)
+        assertNull(data!!.balanceEgp)
     }
 }

@@ -20,14 +20,21 @@ import com.stardust.modernmywe.portal.ServiceNumbers
 import com.stardust.modernmywe.portal.WorkStage
 import com.stardust.modernmywe.security.Unlock
 import com.stardust.modernmywe.security.Vault
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import javax.crypto.Cipher
@@ -58,6 +65,7 @@ internal class Creds(val number: String, val password: String, val serviceType: 
  * The password never stays in [AppUiState] after a sign-in completes. A silent refresh does need it,
  * so it is kept in a private holder for the life of the process and dropped on sign-out.
  */
+@OptIn(FlowPreview::class)
 class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     val bridge = PortalBridge()
@@ -91,31 +99,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     init {
         // Every response the portal's own page receives is parsed here; the screens only read the result.
         viewModelScope.launch {
-            bridge.responses.collect { items ->
-                val parsed = PortalParser.parse(items) ?: return@collect
-                val at = System.currentTimeMillis()
-                LineCache.save(getApplication(), parsed, at)
-                _state.update {
-                    it.copy(lineData = parsed, lastUpdatedMillis = at, fromCache = false, error = null)
-                }
-                if (!rechargeRequested) {
-                    rechargeRequested = true
-                    // The recharge log is a page of its own, and loading it moves the WebView. Waiting
-                    // for the offerings and the associated lines first keeps those two requests from
-                    // being cut off, which is what used to make the plan and the lines disappear.
-                    viewModelScope.launch {
-                        val deadline = System.currentTimeMillis() + SETTLE_FOR_DASHBOARD_MS
-                        while (System.currentTimeMillis() < deadline) {
-                            val seen = bridge.responses.value
-                            val done = seen.any { it.url.contains("getSubscribedOfferings") } &&
-                                seen.any { it.url.contains("getAssociatedLines") }
-                            if (done) break
-                            delay(250)
-                        }
-                        controller.loadRechargeLog()
+            // The page fires its answers in bursts, and each burst can carry megabytes of JSON.
+            // Parsing happens off the main thread, and the cache write with it, so the screens keep
+            // drawing while a refresh is being read.
+            bridge.responses
+                .debounce(RESPONSE_DEBOUNCE_MS)
+                .map { items -> withContext(Dispatchers.Default) { PortalParser.parse(items) } }
+                .filterNotNull()
+                .distinctUntilChanged()
+                .collect { parsed ->
+                    val at = System.currentTimeMillis()
+                    withContext(Dispatchers.IO) { LineCache.save(getApplication(), parsed, at) }
+                    _state.update {
+                        it.copy(lineData = parsed, lastUpdatedMillis = at, fromCache = false, error = null)
                     }
                 }
-            }
         }
         viewModelScope.launch {
             bridge.captcha.collect { bytes -> if (bytes != null) _state.update { it.copy(captcha = CaptchaData(bytes)) } }
@@ -551,7 +549,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** The service type the user picked out of the list the portal's own page offered. */
     fun onServiceType(v: String) { _state.update { it.copy(serviceType = v) } }
 
-    fun selectTab(i: Int) { _state.update { it.copy(tab = i) } }
+    fun selectTab(i: Int) {
+        _state.update { it.copy(tab = i) }
+        // The recharge log lives on a page of its own in the portal, so it is fetched when it is
+        // looked at instead of right after sign-in: navigating there early is what made a later
+        // pull-to-refresh reload the log page instead of the dashboard.
+        if (i == 2) loadRechargeLogIfNeeded()
+    }
+
+    /** Fetches the portal's recharge log once per session, and only when it is needed. */
+    fun loadRechargeLogIfNeeded() {
+        val s = _state.value
+        if (rechargeRequested) return
+        if (s.lineData?.recharges?.isNotEmpty() == true) return
+        if (s.demo) return
+        rechargeRequested = true
+        viewModelScope.launch { controller.loadRechargeLog() }
+    }
 
     /**
      * Picks a line from the account list. The portal's own page owns the switch, so choosing a
@@ -574,12 +588,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun finishSwitch() {
         bridge.clear()
         rechargeRequested = false
-        _state.update { it.copy(showSite = false, switchingLine = false, lineData = null, isRefreshing = true) }
-        controller.openSite()
+        _state.update { it.copy(showSite = false, switchingLine = false, isRefreshing = true) }
         viewModelScope.launch {
-            val creds = session
-            if (creds != null) {
-                applyResult(controller.signIn(creds.number, creds.password, creds.serviceType))
+            // The page already holds the session the user switched in, so the dashboard is loaded
+            // and its own answers are read. Signing in again with the old line's credentials is what
+            // used to put the old line back.
+            val refreshed = controller.refresh()
+            if (!refreshed) {
+                val creds = session
+                if (creds != null) {
+                    applyResult(controller.signIn(creds.number, creds.password, creds.serviceType))
+                }
             }
             _state.update { it.copy(isRefreshing = false) }
         }
@@ -595,8 +614,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun clearNote() { _state.update { it.copy(note = null) } }
 
     private companion object {
-        /** How long a fresh dashboard may still be fetching its own extra requests before the log. */
-        const val SETTLE_FOR_DASHBOARD_MS = 2_500L
+        /** How long the page's burst of answers is left to finish before it is parsed once. */
+        const val RESPONSE_DEBOUNCE_MS = 150L
 
         /** How long the number is left alone before the page is asked for its service types. */
         const val TYPE_DEBOUNCE_MS = 700L

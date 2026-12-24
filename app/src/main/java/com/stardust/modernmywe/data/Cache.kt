@@ -8,26 +8,70 @@ import org.json.JSONObject
 data class CachedLine(val data: LineData, val atMillis: Long)
 
 /**
- * Keeps the last parsed line in this app's private storage so the app can open offline. It holds
- * only what the portal already showed the owner; the sign-in itself stays in the keystore vault.
+ * Keeps the last parsed line per service number in this app's private storage so the app can open
+ * offline. It holds only what the portal already showed the owner; the sign-in itself stays in the
+ * keystore vault. Each line has its own key, so switching lines never overwrites another line.
  */
 object LineCache {
     private const val PREFS = "mmw_cache"
-    private const val KEY = "line"
+    /** The single-line key older builds used; still read so an update does not lose the last line. */
+    private const val KEY_LEGACY = "line"
+    private const val KEY_ACTIVE = "last_active"
+    private const val PREFIX = "line_"
 
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    fun save(context: Context, data: LineData, atMillis: Long) {
-        prefs(context).edit().putString(KEY, encode(data, atMillis)).apply()
+    /** The key one line's data lives under, or null when the number is not known yet. */
+    internal fun keyFor(number: String?): String? {
+        // The same normalisation the sign-in field uses, so a number typed as +20 2 23456789 and
+        // the same number typed as 0223456789 land on one key instead of two.
+        val digits = com.stardust.modernmywe.portal.ServiceNumbers.digits(number.orEmpty()).takeIf { it.isNotBlank() }
+            ?: return null
+        return PREFIX + digits
     }
 
-    fun load(context: Context): CachedLine? {
-        val raw = prefs(context).getString(KEY, null) ?: return null
-        return try { decode(raw) } catch (e: Exception) { null }
+    fun save(context: Context, data: LineData, atMillis: Long) {
+        val p = prefs(context)
+        val raw = encode(data, atMillis)
+        val key = keyFor(data.number)
+        val e = p.edit()
+        if (key != null) e.putString(key, raw) else e.putString(KEY_LEGACY, raw)
+        data.number?.let { e.putString(KEY_ACTIVE, it.filter { ch -> ch.isDigit() }) }
+        e.apply()
     }
+
+    /** The last line the portal sent for [number], or for the last line used when none is named. */
+    fun load(context: Context, number: String? = null): CachedLine? =
+        pick(prefs(context).all.mapValues { it.value as? String }, number)
+
+    /** Every cached line, keyed by its service number. */
+    fun loadAll(context: Context): Map<String, CachedLine> =
+        decodeAll(prefs(context).all.mapValues { it.value as? String })
 
     fun clear(context: Context) {
-        prefs(context).edit().remove(KEY).apply()
+        prefs(context).edit().clear().apply()
+    }
+
+    /** The line asked for, the last one used, or the one line an older build cached. */
+    internal fun pick(raw: Map<String, String?>, number: String? = null): CachedLine? {
+        val wanted = keyFor(number) ?: keyFor(raw[KEY_ACTIVE])
+        val text = (wanted?.let { raw[it] }) ?: raw[KEY_LEGACY] ?: return null
+        return try { decode(text) } catch (e: Exception) { null }
+    }
+
+    /** Every line under its own key, with a single older-build entry still readable. */
+    internal fun decodeAll(raw: Map<String, String?>): Map<String, CachedLine> {
+        val out = LinkedHashMap<String, CachedLine>()
+        for ((k, v) in raw) {
+            if (!k.startsWith(PREFIX) || v == null) continue
+            val cached = try { decode(v) } catch (e: Exception) { null } ?: continue
+            out[cached.data.number ?: k.removePrefix(PREFIX)] = cached
+        }
+        if (out.isEmpty()) {
+            val legacy = raw[KEY_LEGACY]?.let { try { decode(it) } catch (e: Exception) { null } }
+            if (legacy != null) out[legacy.data.number ?: ""] = legacy
+        }
+        return out
     }
 
     /** Pure JSON codec for the cached line, so it can be tested without a device. */
@@ -81,6 +125,13 @@ object LineCache {
             addOns.put(o)
         }
         root.put("addOns", addOns)
+        d.bill?.let { b ->
+            val o = JSONObject()
+            o.put("amount", b.amountDueEgp)
+            b.dueDateMillis?.let { o.put("due", it) }
+            b.status?.let { o.put("status", it) }
+            root.put("bill", o)
+        }
         return root.toString()
     }
 
@@ -138,6 +189,14 @@ object LineCache {
                 o.optString("nameAr").takeIf { v -> v.isNotBlank() },
             )
         }
+        val billObj = root.optJSONObject("bill")
+        val bill = billObj?.let {
+            BillInfo(
+                it.optDouble("amount", 0.0),
+                if (it.has("due")) it.optLong("due") else null,
+                it.optString("status").takeIf { v -> v.isNotBlank() },
+            )
+        }
         return CachedLine(
             LineData(
                 number = root.optString("number").takeIf { it.isNotBlank() },
@@ -149,6 +208,7 @@ object LineCache {
                 lineCount = root.optInt("lineCount", lines.size.coerceAtLeast(1)),
                 lines = lines,
                 subscriberName = root.optString("subscriber").takeIf { v -> v.isNotBlank() },
+                bill = bill,
             ),
             at,
         )

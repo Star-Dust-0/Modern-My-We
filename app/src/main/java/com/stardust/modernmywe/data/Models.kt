@@ -35,6 +35,9 @@ data class Plan(
 /** One line the portal reports on this account. */
 data class LineRef(val number: String)
 
+/** The bill a postpaid or landline account owes, when the portal reports one. */
+data class BillInfo(val amountDueEgp: Double, val dueDateMillis: Long?, val status: String? = null)
+
 data class LineData(
     val number: String?,
     val plan: Plan?,
@@ -46,4 +49,6 @@ data class LineData(
     val lines: List<LineRef> = emptyList(),
     /** The account holder's name, when a portal response carried it. */
     val subscriberName: String? = null,
+    /** The bill a postpaid or landline account owes; null when the portal sent none. */
+    val bill: BillInfo? = null,
 )

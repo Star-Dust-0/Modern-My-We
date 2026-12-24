@@ -1,6 +1,7 @@
 package com.stardust.modernmywe.portal
 
 import com.stardust.modernmywe.data.AddOn
+import com.stardust.modernmywe.data.BillInfo
 import com.stardust.modernmywe.data.LineData
 import com.stardust.modernmywe.data.LineRef
 import com.stardust.modernmywe.data.Plan
@@ -15,6 +16,9 @@ import org.json.JSONObject
  */
 object PortalParser {
     private const val MONEY = 10000.0
+
+    /** The portal's bill answers, newest evidence first. */
+    private val BILL_ENDPOINTS = listOf("queryUnpaidBill", "queryBill", "queryInvoice")
 
     /** The keys a portal response or request uses for the number it is about, in order of trust. */
     /**
@@ -105,12 +109,15 @@ object PortalParser {
      * The unit the tab's numbers are in. The portal sometimes names it, and when it does not, the
      * tab's own name is the only evidence there is; it is kept as the portal wrote it.
      */
-    private fun measureUnit(t: JSONObject, tabName: String?): String? {
+    private fun measureUnit(t: JSONObject, tabName: String?, total: Double): String? {
         val named = t.str("measureUnit") ?: t.str("unitName") ?: t.str("unit") ?: t.str("measure")
         if (named != null) return named
         val name = tabName?.lowercase().orEmpty()
         return when {
-            name.contains("internet") || name.contains("data") || name.contains("gb") -> "GB"
+            // A data tab that does not name its unit: a total of a thousand or more cannot be
+            // gigabytes, so it is read as megabytes instead of being shown as "1200 GB".
+            name.contains("internet") || name.contains("data") || name.contains("gb") ->
+                if (total >= 1024.0) "MB" else "GB"
             name.contains("minute") || name.contains("voice") || name.contains("minutes") -> "Min"
             name.contains("sms") || name.contains("message") -> "SMS"
             name.contains("unit") -> null
@@ -118,24 +125,54 @@ object PortalParser {
         }
     }
 
-    /** Returns null until the balance and the consumption tabs have both arrived. */
-    fun parse(items: List<Captured>): LineData? {
-        val balance = latest(items, "queryBalance")?.let { obj(it.body) }
-        val units = latest(items, "queryFreeUnit")?.let { obj(it.body) }
-        if (balance == null || units == null) return null
-        if (balance.optJSONObject("header")?.optString("retCode") != "0" || units.optJSONObject("header")?.optString("retCode") != "0") return null
+    /** The latest answer for [suffix] that the portal accepted, or null. */
+    private fun accepted(items: List<Captured>, suffix: String): JSONObject? {
+        val c = latest(items, suffix) ?: return null
+        val root = obj(c.body) ?: return null
+        if (root.optJSONObject("header")?.optString("retCode") != "0") return null
+        // A refusal carries the code alone; an account's own answer carries a body.
+        if (!root.has("body") || root.isNull("body")) return null
+        return root
+    }
 
-        val balanceEgp = balance.optJSONObject("body")?.arrayOrNull("balanceInfo")?.optJSONObject(0)?.num("totalAmount")?.div(MONEY)
+    /** The bill a postpaid or landline account owes, from whichever of the portal's bill answers carried it. */
+    private fun billInfo(items: List<Captured>): BillInfo? {
+        for (suffix in BILL_ENDPOINTS) {
+            val root = accepted(items, suffix) ?: continue
+            for (holder in root.withBody()) {
+                val amount = holder.num("amountDue") ?: holder.num("dueAmount")
+                    ?: holder.num("billAmount") ?: holder.num("totalAmount")
+                val due = holder.long("dueDate") ?: holder.long("paymentDueDate") ?: holder.long("billDueDate")
+                if (amount == null && due == null) continue
+                return BillInfo((amount ?: 0.0) / MONEY, due, holder.str("billStatus") ?: holder.str("status"))
+            }
+        }
+        return null
+    }
+
+    /**
+     * Returns null only when the portal accepted nothing at all. A landline, a postpaid line and a
+     * OneLine account may never answer queryFreeUnit: waiting for it stalled those accounts at
+     * "signed in, no account data" while the answers that did arrive were enough to show them.
+     */
+    fun parse(items: List<Captured>): LineData? {
+        val balance = accepted(items, "queryBalance")
+        val units = accepted(items, "queryFreeUnit")
+        val offerings = accepted(items, "getSubscribedOfferings")
+        val bill = billInfo(items)
+        if (balance == null && units == null && offerings == null && bill == null) return null
+
+        val balanceEgp = balance?.optJSONObject("body")?.arrayOrNull("balanceInfo")?.optJSONObject(0)?.num("totalAmount")?.div(MONEY)
 
         val tabs = ArrayList<UnitTab>()
-        val unitArray = units.optJSONArray("body")
+        val unitArray = units?.optJSONArray("body")
         if (unitArray != null) for (i in 0 until unitArray.length()) {
             val t = unitArray.optJSONObject(i) ?: continue
             val total = t.num("total") ?: continue
             val used = t.num("used") ?: continue
             val remain = t.num("remain") ?: (total - used)
             val name = t.str("tabName") ?: "Usage"
-            tabs += UnitTab(name, t.str("offerName"), total, used, remain, t.long("expireTime"), measureUnit(t, name))
+            tabs += UnitTab(name, t.str("offerName"), total, used, remain, t.long("expireTime"), measureUnit(t, name, total))
         }
 
         val recharges = ArrayList<Recharge>()
@@ -158,10 +195,8 @@ object PortalParser {
 
         var plan: Plan? = null
         val addOns = ArrayList<AddOn>()
-        val off = latest(items, "getSubscribedOfferings")
-        if (off != null) {
-            val root = obj(off.body)
-            val list = root?.optJSONObject("body")?.arrayOrNull("offeringList") ?: root?.arrayOrNull("offeringList")
+        if (offerings != null) {
+            val list = offerings.optJSONObject("body")?.arrayOrNull("offeringList") ?: offerings.arrayOrNull("offeringList")
             if (list != null) for (i in 0 until list.length()) {
                 val o = list.optJSONObject(i) ?: continue
                 val ar = o.str("offerArName") ?: o.str("offerArabicName")
@@ -195,6 +230,7 @@ object PortalParser {
             lineCount = lines.size.coerceAtLeast(1),
             lines = lines,
             subscriberName = subscriberName(items),
+            bill = bill,
         )
     }
 }

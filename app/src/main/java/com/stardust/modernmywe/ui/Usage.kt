@@ -15,6 +15,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.Icon
+import androidx.compose.material.ExperimentalMaterialApi
+import androidx.compose.material.pullrefresh.PullRefreshIndicator
+import androidx.compose.material.pullrefresh.pullRefresh
+import androidx.compose.material.pullrefresh.rememberPullRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,64 +32,65 @@ import com.stardust.modernmywe.R
 import com.stardust.modernmywe.data.LineData
 
 /** The plan tab: one card per consumption tab, the active add-ons, and the portal's own plan page. */
+@OptIn(ExperimentalMaterialApi::class)
 @Composable
 fun UsageScreen(
     d: LineData,
-    onBack: () -> Unit,
+    refreshing: Boolean = false,
+    onRefresh: () -> Unit = {},
     onManagePlan: () -> Unit = {},
     onBrowseAddOns: () -> Unit = {},
 ) {
     val c = appColors()
-    val backLabel = stringResource(R.string.back)
-    Column(
-        Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
-    ) {
+    val pull = rememberPullRefreshState(refreshing = refreshing, onRefresh = onRefresh)
+    // The title is pinned like the home and reports tabs, and there is no back arrow: this is one
+    // of the four top-level tabs, so there is nowhere to go back to.
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Row(
-            Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp),
+            Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Clickable(
-                onClick = onBack,
-                modifier = Modifier.size(44.dp).semantics { contentDescription = backLabel },
-            ) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Icon(
-                        painterResource(Oui.back),
-                        contentDescription = null,
-                        tint = c.ink,
-                        modifier = Modifier.size(22.dp).mirrorInRtl(),
-                    )
-                }
-            }
-            Spacer(Modifier.size(8.dp))
             Body(stringResource(R.string.usage_title), 26f, c.ink, FontWeight.ExtraBold)
         }
-        Spacer(Modifier.height(10.dp))
-        d.units.forEachIndexed { i, tab ->
-            if (i > 0) Spacer(Modifier.height(CardGap))
-            UnitsCard(tab, detailed = true)
+        Box(Modifier.fillMaxSize().pullRefresh(pull)) {
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+            ) {
+                Spacer(Modifier.height(10.dp))
+                d.units.forEachIndexed { i, tab ->
+                    if (i > 0) Spacer(Modifier.height(CardGap))
+                    UnitsCard(tab, detailed = true)
+                }
+                if (d.units.isEmpty()) {
+                    InfoCard(stringResource(R.string.tab_usage)) { Body(stringResource(R.string.no_usage), 13f, c.sec) }
+                }
+                if (d.addOns.isNotEmpty()) {
+                    Spacer(Modifier.height(CardGap))
+                    AddOnsCard(d.addOns)
+                }
+                Spacer(Modifier.height(18.dp))
+                PillButton(
+                    text = stringResource(R.string.manage_plan_on_site),
+                    onClick = onManagePlan,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(10.dp))
+                PillButton(
+                    text = stringResource(R.string.browse_add_ons_on_site),
+                    onClick = onBrowseAddOns,
+                    modifier = Modifier.fillMaxWidth(),
+                    primary = false,
+                )
+                Spacer(Modifier.height(124.dp))
+            }
+            PullRefreshIndicator(
+                refreshing = refreshing,
+                state = pull,
+                modifier = Modifier.align(Alignment.TopCenter),
+                backgroundColor = c.card,
+                contentColor = c.primary,
+            )
         }
-        if (d.units.isEmpty()) {
-            InfoCard(stringResource(R.string.tab_usage)) { Body(stringResource(R.string.no_usage), 13f, c.sec) }
-        }
-        if (d.addOns.isNotEmpty()) {
-            Spacer(Modifier.height(CardGap))
-            AddOnsCard(d.addOns)
-        }
-        Spacer(Modifier.height(18.dp))
-        PillButton(
-            text = stringResource(R.string.manage_plan_on_site),
-            onClick = onManagePlan,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(10.dp))
-        PillButton(
-            text = stringResource(R.string.browse_add_ons_on_site),
-            onClick = onBrowseAddOns,
-            modifier = Modifier.fillMaxWidth(),
-            primary = false,
-        )
-        Spacer(Modifier.height(112.dp))
     }
 }
 

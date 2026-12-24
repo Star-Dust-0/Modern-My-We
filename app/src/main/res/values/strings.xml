@@ -188,4 +188,8 @@
     <string name="switch_done_refresh">Switched — refresh</string>
     <string name="line_picker_title">Switch line</string>
     <string name="sign_in_another">Sign in with another number</string>
+    <string name="daily_allowance">~%1$s %2$s / day left</string>
+    <string name="recharge_summary_title">Total recharged</string>
+    <string name="recent_transactions">Recent transactions</string>
+    <string name="open_site_directly">Open my.te.eg directly</string>
 </resources>

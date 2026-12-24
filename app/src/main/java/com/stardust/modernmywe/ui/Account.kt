@@ -102,7 +102,7 @@ fun AccountScreen(
                 ),
                 MenuRow(
                     title = stringResource(R.string.branch_locator),
-                    glyph = Oui.share,
+                    glyph = Oui.location,
                     onClick = onBranch,
                 ),
             ),
@@ -118,7 +118,7 @@ fun AccountScreen(
                 ),
                 MenuRow(
                     title = stringResource(R.string.recharge_on_site),
-                    glyph = Oui.wifi,
+                    glyph = Oui.card,
                     onClick = onRechargeOnSite,
                 ),
             ),
@@ -201,50 +201,13 @@ fun AccountScreen(
     }
 
     if (pickTheme) {
-        AlertDialog(
-            onDismissRequest = { pickTheme = false },
-            title = { Body(stringResource(R.string.appearance), 17f, c.ink, FontWeight.Bold) },
-            text = {
-                Column {
-                    listOf(
-                        ThemeMode.SYSTEM to R.string.theme_system,
-                        ThemeMode.LIGHT to R.string.theme_light,
-                        ThemeMode.DARK to R.string.theme_dark,
-                    ).forEach { pair ->
-                        val mode = pair.first
-                        val label = pair.second
-                        Clickable(
-                            onClick = { pickTheme = false; onTheme(mode) },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Row(
-                                Modifier.fillMaxWidth().padding(vertical = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                Body(stringResource(label), 15f, c.ink, FontWeight.Medium)
-                                if (mode == themeMode) {
-                                    Icon(
-                                        painterResource(Oui.checked),
-                                        contentDescription = null,
-                                        tint = c.primary,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { pickTheme = false }) {
-                    Body(stringResource(R.string.cancel), 14f, c.sec, FontWeight.Medium)
-                }
-            },
-            backgroundColor = c.card,
-            contentColor = c.ink,
+        ThemeSheet(
+            current = themeMode,
+            onPick = { mode -> pickTheme = false; onTheme(mode) },
+            onDismiss = { pickTheme = false },
         )
     }
+
 }
 
 /** The account's own lines, as a bottom sheet: the active one carries the check, and each row
@@ -322,6 +285,64 @@ private fun LineSheet(
                         Icon(painterResource(Oui.more), contentDescription = null, tint = c.sec, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.size(14.dp))
                         Body(stringResource(R.string.sign_in_another), 15f, c.ink, FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The three appearance choices, as the same bottom sheet the line picker uses. */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+@Composable
+private fun ThemeSheet(current: ThemeMode, onPick: (ThemeMode) -> Unit, onDismiss: () -> Unit) {
+    val c = appColors()
+    androidx.compose.ui.window.Popup(
+        alignment = Alignment.BottomCenter,
+        onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.PopupProperties(focusable = true, usePlatformDefaultWidth = false),
+    ) {
+        Box(Modifier.fillMaxSize()) {
+            Clickable(onClick = onDismiss, modifier = Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.55f)))
+            }
+            Column(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                    .background(c.card, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                    .padding(top = 10.dp, bottom = 16.dp),
+            ) {
+                Box(
+                    Modifier.align(Alignment.CenterHorizontally)
+                        .size(width = 38.dp, height = 5.dp)
+                        .background(c.divider, RoundedCornerShape(50)),
+                )
+                Spacer(Modifier.height(14.dp))
+                Body(
+                    stringResource(R.string.appearance), 18f, c.ink, FontWeight.Bold,
+                    Modifier.padding(horizontal = 20.dp),
+                )
+                Spacer(Modifier.height(6.dp))
+                listOf(
+                    ThemeMode.SYSTEM to R.string.theme_system,
+                    ThemeMode.LIGHT to R.string.theme_light,
+                    ThemeMode.DARK to R.string.theme_dark,
+                ).forEach { pair ->
+                    Clickable(onClick = { onPick(pair.first) }, modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Body(stringResource(pair.second), 15f, c.ink, FontWeight.Medium)
+                            if (pair.first == current) {
+                                Icon(
+                                    painterResource(Oui.checked),
+                                    contentDescription = null,
+                                    tint = c.primary,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
                     }
                 }
             }

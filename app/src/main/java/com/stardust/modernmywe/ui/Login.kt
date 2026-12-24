@@ -70,6 +70,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
@@ -294,8 +295,15 @@ private fun ErrorBox(message: String) {
  * title says what the app is doing right now, so the wait reads as work rather than as a hang.
  */
 @Composable
-fun OpeningScreen(stage: WorkStage, number: String, onCancel: () -> Unit) {
+fun OpeningScreen(stage: WorkStage, number: String, onCancel: () -> Unit, onOpenSite: () -> Unit = {}) {
     val c = appColors()
+    // A portal that takes this long is not stuck, but the user should not have to wait for it:
+    // after fifteen seconds the app offers to open the page itself.
+    var slow by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(SLOW_OPENING_MS)
+        slow = true
+    }
     Column(
         Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 22.dp),
     ) {
@@ -324,6 +332,17 @@ fun OpeningScreen(stage: WorkStage, number: String, onCancel: () -> Unit) {
             if (number.isNotBlank()) {
                 Spacer(Modifier.height(10.dp))
                 Body(number, 15f, c.ink, FontWeight.SemiBold, align = TextAlign.Center)
+            }
+            if (slow) {
+                Spacer(Modifier.height(18.dp))
+                Clickable(onClick = onOpenSite) {
+                    Box(
+                        Modifier.clip(RoundedCornerShape(50)).background(c.primarySoft)
+                            .padding(horizontal = 18.dp, vertical = 10.dp),
+                    ) {
+                        Body(stringResource(R.string.open_site_directly), 13f, c.primarySoftInk, FontWeight.SemiBold)
+                    }
+                }
             }
         }
         Clickable(onClick = onCancel, role = Role.Button, modifier = Modifier.fillMaxWidth()) {
@@ -926,3 +945,6 @@ private fun serviceIcon(label: String): Int {
         else -> Oui.device
     }
 }
+
+/** How long an opening may take before the app offers to open the portal itself. */
+private const val SLOW_OPENING_MS = 15_000L

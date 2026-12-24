@@ -32,6 +32,9 @@ data class AppColors(
     val errorInk: Color,
     val red: Color,
     val green: Color,
+    /** The middle warning state: a quota that is getting low, not gone yet. */
+    val amber: Color,
+    val amberSoft: Color,
     /** The floating bar's own surface: darker than a card in the dark theme, white in the light one. */
     val navBg: Color,
     val navBorder: Color,
@@ -62,6 +65,8 @@ val LightColors = AppColors(
     errorInk = Color(0xFFC62828),
     red = Color(0xFFD92D20),
     green = Color(0xFF16A34A),
+    amber = Color(0xFFD97706),
+    amberSoft = Color(0xFFFEF3C7),
     navBg = Color(0xFFFFFFFF),
     navBorder = Color(0x00000000),
     surfaceElevated = Color(0xFFFFFFFF),
@@ -89,6 +94,8 @@ val DarkColors = AppColors(
     errorInk = Color(0xFFF4A5A8),
     red = Color(0xFFFF6B60),
     green = Color(0xFF3DD68C),
+    amber = Color(0xFFFBBF24),
+    amberSoft = Color(0xFF3A2A0A),
     navBg = Color(0xFF141417),
     navBorder = Color(0xFF2A2A30),
     surfaceElevated = Color(0xFF161618),

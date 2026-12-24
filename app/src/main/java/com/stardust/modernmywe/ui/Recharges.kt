@@ -54,7 +54,7 @@ fun RechargesScreen(
                     val total = d.recharges.sumOf { it.amountEgp }
                     val shape = RoundedCornerShape(24.dp)
                     Column(Modifier.fillMaxWidth().cardShadow(shape).background(c.card, shape).padding(20.dp)) {
-                        Body(stringResource(R.string.recharge_history), 13f, c.sec, FontWeight.Medium)
+                        Body(stringResource(R.string.recharge_summary_title), 13f, c.sec, FontWeight.Medium)
                         Spacer(Modifier.height(6.dp))
                         Row(verticalAlignment = Alignment.Bottom) {
                             Body(fmtMoney(total), 30f, c.ink, FontWeight.ExtraBold)
@@ -70,7 +70,7 @@ fun RechargesScreen(
                         }
                     }
                     Spacer(Modifier.height(CardGap))
-                    RechargesCard(d, limit = Int.MAX_VALUE)
+                    RechargesCard(d, limit = Int.MAX_VALUE, title = stringResource(R.string.recent_transactions))
                 }
                 Spacer(Modifier.height(18.dp))
                 PillButton(
@@ -79,7 +79,7 @@ fun RechargesScreen(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 SiteNote(stringResource(R.string.recharge_site_note))
-                Spacer(Modifier.height(112.dp))
+                Spacer(Modifier.height(124.dp))
             }
             PullRefreshIndicator(
                 refreshing = refreshing,

@@ -35,4 +35,8 @@ object Oui {
     @DrawableRes val more = OuiR.drawable.ic_oui_more
     @DrawableRes val close = OuiR.drawable.ic_oui_close
     @DrawableRes val share = OuiR.drawable.ic_oui_share
+    /** A place on a map, for the branch locator. */
+    @DrawableRes val location = OuiR.drawable.ic_oui_location
+    /** A payment card, for the recharge actions. */
+    @DrawableRes val card = OuiR.drawable.ic_oui_credit_card
 }

@@ -1,6 +1,13 @@
 package com.stardust.modernmywe.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -12,6 +19,7 @@ import androidx.compose.material.Icon
 import androidx.compose.material.ripple.rememberRipple
 import androidx.compose.ui.res.painterResource
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
@@ -113,6 +121,23 @@ fun Modifier.mirrorInRtl(): Modifier {
 fun Modifier.forwardChevron(): Modifier {
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     return this.rotate(if (rtl) 0f else 180f)
+}
+
+/**
+ * A quiet placeholder that breathes while a screen waits for its data, so a slow refresh shows a
+ * shape where the content will be instead of an empty card.
+ */
+@Composable
+fun Modifier.shimmer(shape: Shape = RoundedCornerShape(12.dp)): Modifier {
+    val c = LocalColors.current
+    val transition = rememberInfiniteTransition(label = "shimmer")
+    val alpha by transition.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 0.75f,
+        animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
+        label = "shimmerAlpha",
+    )
+    return this.background(c.fieldBg.copy(alpha = alpha), shape)
 }
 
 /** The four bottom-bar glyphs, in a fixed 24 dp box whatever the screen size. */

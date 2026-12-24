@@ -42,6 +42,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -193,8 +195,9 @@ private fun AppContent(launch: Launch, dark: Boolean, vm: AppViewModel, s: AppUi
                                     onSwitchLine = { vm.selectTab(3) },
                                 )
                                 1 -> UsageScreen(
-                                    data,
-                                    onBack = { vm.selectTab(0) },
+                                    d = data,
+                                    refreshing = s.isRefreshing,
+                                    onRefresh = { vm.refresh() },
                                     onManagePlan = { vm.openManagePlan() },
                                     onBrowseAddOns = { vm.openManagePlan() },
                                 )
@@ -220,11 +223,22 @@ private fun AppContent(launch: Launch, dark: Boolean, vm: AppViewModel, s: AppUi
                                 )
                             }
                         }
-                        BottomPill(
-                            s.tab,
-                            { vm.selectTab(it) },
-                            Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 12.dp),
-                        )
+                        // The bar floats over the content, so a scrim behind it stops scrolled text
+                        // from showing through the gap under the pill.
+                        Box(
+                            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                                .background(
+                                    Brush.verticalGradient(
+                                        0f to Color.Transparent,
+                                        0.45f to c.bg.copy(alpha = 0.92f),
+                                        1f to c.bg,
+                                    ),
+                                )
+                                .navigationBarsPadding()
+                                .padding(top = 20.dp, bottom = 12.dp),
+                        ) {
+                            BottomPill(s.tab, { vm.selectTab(it) })
+                        }
                     }
                 }
 
@@ -232,6 +246,7 @@ private fun AppContent(launch: Launch, dark: Boolean, vm: AppViewModel, s: AppUi
                     stage = s.stage,
                     number = s.number,
                     onCancel = { vm.cancelSignIn() },
+                    onOpenSite = { vm.openSite() },
                 )
 
                 s.phase == AppPhase.Locked -> UnlockScreen(

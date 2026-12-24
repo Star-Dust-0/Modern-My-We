@@ -1,6 +1,7 @@
 package com.stardust.modernmywe.ui
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,6 +15,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.Icon
 import androidx.compose.runtime.Composable
@@ -21,11 +24,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import com.stardust.modernmywe.R
 import com.stardust.modernmywe.data.AddOn
 import com.stardust.modernmywe.data.LineData
@@ -150,8 +158,10 @@ fun MainPackageCard(
         }
         if (d.units.size > 1) {
             Spacer(Modifier.height(12.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                d.units.forEachIndexed { i, u ->
+            // OneLine and convergent plans carry four to six tabs; a plain row pushed the last ones
+            // off the card, so the row scrolls.
+            LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                itemsIndexed(d.units) { i, u ->
                     val active = i == tabIndex || (tabIndex !in d.units.indices && i == 0)
                     Clickable(onClick = { onSelectTab(i) }) {
                         Pill(
@@ -165,19 +175,36 @@ fun MainPackageCard(
         }
         if (tab != null) {
             Spacer(Modifier.height(14.dp))
-            Row(verticalAlignment = Alignment.Bottom) {
-                Body(fmtNum(tab.remain), 38f, c.ink, FontWeight.ExtraBold)
-                Spacer(Modifier.width(8.dp))
-                Body(
-                    stringResource(R.string.remaining_of, fmtNum(tab.total)),
-                    14f, c.sec, FontWeight.Normal,
-                    Modifier.padding(bottom = 6.dp),
+            val remaining = if (tab.total <= 0.0) 0f else (tab.remain / tab.total).toFloat().coerceIn(0f, 1f)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Body(fmtNum(tab.remain), 38f, c.ink, FontWeight.ExtraBold)
+                        Spacer(Modifier.width(8.dp))
+                        Body(
+                            stringResource(R.string.remaining_of, fmtNum(tab.total)),
+                            14f, c.sec, FontWeight.Normal,
+                            Modifier.padding(bottom = 6.dp),
+                        )
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Body(unitWord(tab), 14f, c.sec)
+                }
+                // The same share the bar shows, as a ring: readable at a glance without reading a number.
+                RingProgress(remaining)
+            }
+            Spacer(Modifier.height(12.dp))
+            ProgressBar(remaining)
+            val days = d.plan?.daysToRenewal
+            if (days != null && days > 0 && tab.remain > 0.0) {
+                Spacer(Modifier.height(10.dp))
+                val perDay = tab.remain / days
+                Pill(
+                    stringResource(R.string.daily_allowance, fmtNum(perDay), unitWord(tab)),
+                    c.amberSoft,
+                    c.amber,
                 )
             }
-            Spacer(Modifier.height(4.dp))
-            Body(unitWord(tab), 14f, c.sec)
-            Spacer(Modifier.height(12.dp))
-            ProgressBar(if (tab.total <= 0.0) 0f else (tab.remain / tab.total).toFloat().coerceIn(0f, 1f))
             Spacer(Modifier.height(14.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 d.plan?.daysToRenewal?.let {
@@ -209,14 +236,58 @@ fun MainPackageCard(
     }
 }
 
-/** The pill progress bar: a full track and a purple share. */
+/** The share of a quota that is left, in the colour its own size calls for. */
+@Composable
+fun quotaColor(fraction: Float): androidx.compose.ui.graphics.Color {
+    val c = appColors()
+    return when {
+        fraction > 0.30f -> c.primary
+        fraction > 0.10f -> c.amber
+        else -> c.red
+    }
+}
+
+/** The pill progress bar: a full track and the share that is left, in its own colour. */
 @Composable
 fun ProgressBar(fraction: Float, height: androidx.compose.ui.unit.Dp = 10.dp) {
     val c = appColors()
     val f by animateFloatAsState(fraction.coerceIn(0f, 1f), label = "progress")
+    val ink = quotaColor(f)
     val shape = RoundedCornerShape(50)
     Box(Modifier.fillMaxWidth().height(height).clip(shape).background(c.track)) {
-        Box(Modifier.fillMaxWidth(f).fillMaxSize().clip(shape).background(c.primary))
+        Box(Modifier.fillMaxWidth(f).fillMaxSize().clip(shape).background(ink))
+    }
+}
+
+/** The remaining share as a ring beside the hero figure, drawn rather than shipped as an image. */
+@Composable
+fun RingProgress(fraction: Float, diameter: Dp = 64.dp, stroke: Dp = 8.dp) {
+    val c = appColors()
+    val f by animateFloatAsState(fraction.coerceIn(0f, 1f), label = "ring")
+    val ink = quotaColor(fraction)
+    Canvas(Modifier.size(diameter)) {
+        val w = stroke.toPx()
+        val inner = Size(size.width - w, size.height - w)
+        drawArc(
+            color = c.track,
+            startAngle = -90f,
+            sweepAngle = 360f,
+            useCenter = false,
+            topLeft = Offset(w / 2f, w / 2f),
+            size = inner,
+            style = Stroke(width = w, cap = StrokeCap.Round),
+        )
+        if (f > 0f) {
+            drawArc(
+                color = ink,
+                startAngle = -90f,
+                sweepAngle = 360f * f,
+                useCenter = false,
+                topLeft = Offset(w / 2f, w / 2f),
+                size = inner,
+                style = Stroke(width = w, cap = StrokeCap.Round),
+            )
+        }
     }
 }
 
@@ -281,7 +352,7 @@ fun QuickServices(onExtra: () -> Unit, onLog: () -> Unit, onBranch: () -> Unit) 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ServiceTile(stringResource(R.string.extra_packages), Oui.wifi, Modifier.weight(1f), onExtra)
             ServiceTile(stringResource(R.string.recharge_log), Oui.document, Modifier.weight(1f), onLog)
-            ServiceTile(stringResource(R.string.branch_locator), Oui.share, Modifier.weight(1f), onBranch)
+            ServiceTile(stringResource(R.string.branch_locator), Oui.location, Modifier.weight(1f), onBranch)
         }
     }
 }
@@ -361,9 +432,9 @@ fun AddOnsCard(addOns: List<AddOn>) {
 }
 
 @Composable
-fun RechargesCard(d: LineData, limit: Int = 10) {
+fun RechargesCard(d: LineData, limit: Int = 10, title: String? = null) {
     val c = appColors()
-    InfoCard(stringResource(R.string.recharge_history)) {
+    InfoCard(title ?: stringResource(R.string.recharge_history)) {
         if (d.recharges.isEmpty()) {
             Body(stringResource(R.string.no_recharges), 13f, c.sec)
         }

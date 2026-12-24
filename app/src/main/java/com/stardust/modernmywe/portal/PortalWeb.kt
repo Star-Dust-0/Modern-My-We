@@ -45,8 +45,13 @@ class PortalBridge {
 
     fun clear() { _responses.value = emptyList() }
 
-    fun onPageStarted() { bump() }
-    fun onPageFinished() { bump() }
+    fun onPageStarted() { setLoading(true); bump() }
+    fun onPageFinished() { setLoading(false); bump() }
+
+    private val _loading = MutableStateFlow(false)
+    /** True while the embedded page is still loading, so the bar over it can say so. */
+    val loading: StateFlow<Boolean> = _loading
+    fun setLoading(v: Boolean) { if (_loading.value != v) _loading.value = v }
 
     private val _failed = MutableStateFlow(false)
     /** True when the last main-frame page load failed, so the app can offer a retry instead of waiting. */

@@ -172,4 +172,6 @@
     <string name="biometric_save_title">احفظ الخط ده</string>
     <string name="biometric_save_subtitle">افتح القفل علشان نحفظ دخولك على الموبايل</string>
     <string name="switch_done_refresh">تم التبديل — تحديث</string>
+    <string name="line_picker_title">تبديل الخط</string>
+    <string name="sign_in_another">الدخول برقم آخر</string>
 </resources>

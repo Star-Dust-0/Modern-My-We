@@ -55,6 +55,7 @@ fun AccountScreen(
     val c = appColors()
     var confirmSignOut by remember { mutableStateOf(false) }
     var pickTheme by remember { mutableStateOf(false) }
+    var pickLine by remember { mutableStateOf(false) }
     val moreLabel = stringResource(R.string.more_options)
 
     Column(
@@ -81,9 +82,7 @@ fun AccountScreen(
             }
         }
         Spacer(Modifier.height(10.dp))
-        AccountSummaryCard(d) {
-            if (d.lines.size > 1) onSelectLine((d.lines.indexOfFirst { it.number == d.number } + 1) % d.lines.size)
-        }
+        AccountSummaryCard(d) { if (d.lines.size > 1) pickLine = true else onOpenSite() }
         Spacer(Modifier.height(18.dp))
         GroupedMenuCard(
             stringResource(R.string.group_lines),
@@ -92,7 +91,9 @@ fun AccountScreen(
                     title = stringResource(R.string.switch_line),
                     glyph = Oui.phone,
                     subtitle = if (d.lines.size > 1) stringResource(R.string.account_lines) else d.number,
-                    onClick = { onSelectLine(0) },
+                    // Never a hardcoded index: a single-line account has nothing to switch to, so the
+                    // row opens the portal where another number can be signed in.
+                    onClick = { if (d.lines.size > 1) pickLine = true else onOpenSite() },
                 ),
                 MenuRow(
                     title = stringResource(R.string.manage_on_site),
@@ -186,6 +187,19 @@ fun AccountScreen(
         )
     }
 
+    if (pickLine) {
+        LineSheet(
+            lines = d.lines,
+            active = d.number,
+            onPick = { index ->
+                pickLine = false
+                onSelectLine(index)
+            },
+            onAnother = { pickLine = false; onOpenSite() },
+            onDismiss = { pickLine = false },
+        )
+    }
+
     if (pickTheme) {
         AlertDialog(
             onDismissRequest = { pickTheme = false },
@@ -230,5 +244,87 @@ fun AccountScreen(
             backgroundColor = c.card,
             contentColor = c.ink,
         )
+    }
+}
+
+/** The account's own lines, as a bottom sheet: the active one carries the check, and each row
+ *  shows the kind of service its number can only be (mobile, landline, home internet). */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+@Composable
+private fun LineSheet(
+    lines: List<com.stardust.modernmywe.data.LineRef>,
+    active: String?,
+    onPick: (Int) -> Unit,
+    onAnother: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val c = appColors()
+    androidx.compose.ui.window.Popup(
+        alignment = Alignment.BottomCenter,
+        onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.PopupProperties(focusable = true, usePlatformDefaultWidth = false),
+    ) {
+        Box(Modifier.fillMaxSize()) {
+            Clickable(onClick = onDismiss, modifier = Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.55f)))
+            }
+            Column(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                    .background(c.card, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                    .padding(top = 10.dp, bottom = 16.dp),
+            ) {
+                Box(
+                    Modifier.align(Alignment.CenterHorizontally)
+                        .size(width = 38.dp, height = 5.dp)
+                        .background(c.divider, RoundedCornerShape(50)),
+                )
+                Spacer(Modifier.height(14.dp))
+                Body(
+                    stringResource(R.string.line_picker_title), 18f, c.ink, FontWeight.Bold,
+                    Modifier.padding(horizontal = 20.dp),
+                )
+                Spacer(Modifier.height(6.dp))
+                lines.forEachIndexed { i, l ->
+                    val current = l.number == active
+                    Clickable(onClick = { onPick(i) }, modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            val mobile = com.stardust.modernmywe.portal.ServiceNumbers.kind(l.number) ==
+                                com.stardust.modernmywe.portal.LineKind.Mobile
+                            Icon(
+                                painterResource(if (mobile) Oui.phone else Oui.device),
+                                contentDescription = null,
+                                tint = if (current) c.primarySoftInk else c.sec,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Spacer(Modifier.size(14.dp))
+                            Body(l.number, 15f, if (current) c.primarySoftInk else c.ink, FontWeight.SemiBold, Modifier.weight(1f))
+                            if (current) {
+                                Icon(
+                                    painterResource(Oui.checked),
+                                    contentDescription = null,
+                                    tint = c.primary,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(1.dp).background(c.divider))
+                Clickable(onClick = onAnother, modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(painterResource(Oui.more), contentDescription = null, tint = c.sec, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.size(14.dp))
+                        Body(stringResource(R.string.sign_in_another), 15f, c.ink, FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
     }
 }

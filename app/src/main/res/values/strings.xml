@@ -186,4 +186,6 @@
     <string name="biometric_save_title">Save this line</string>
     <string name="biometric_save_subtitle">Unlock to save your sign-in on this phone</string>
     <string name="switch_done_refresh">Switched — refresh</string>
+    <string name="line_picker_title">Switch line</string>
+    <string name="sign_in_another">Sign in with another number</string>
 </resources>

@@ -15,6 +15,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,25 +24,34 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material.Icon
+import androidx.compose.material.LinearProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -92,12 +102,19 @@ private fun AppContent(launch: Launch, dark: Boolean, vm: AppViewModel, s: AppUi
     }
 
     Box(Modifier.fillMaxSize().background(c.bg)) {
+        // The bar's measured height, so the page below it is never covered by it.
+        var siteBarHeight by remember { mutableStateOf(0.dp) }
         if (!s.demo) {
             AndroidView(
                 // The page is laid out at the real screen size even while the app's own screen is on top:
                 // a one-pixel viewport makes the portal's own layout degenerate, and the page then
                 // never renders the parts the app has to read.
-                modifier = if (s.showSite) Modifier.fillMaxSize() else Modifier.fillMaxSize().alpha(0f),
+                // With the site open the page is laid out below the bar; on the app's own screens it
+                // keeps the whole screen so the portal's layout stays the real one.
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(top = if (s.showSite) siteBarHeight else 0.dp)
+                    .then(if (s.showSite) Modifier else Modifier.alpha(0f)),
                 factory = { view ->
                     PortalHooks.create(view, vm.bridge).also { web ->
                         vm.attach(web)
@@ -124,15 +141,22 @@ private fun AppContent(launch: Launch, dark: Boolean, vm: AppViewModel, s: AppUi
 
         if (s.showSite) {
             BackHandler { vm.closeSite() }
-            Column(Modifier.fillMaxSize().background(c.bg)) {
+            // No opaque surface over the page: the bar sits above it, and the WebView above is
+            // laid out below the bar's measured height.
+            Column(Modifier.fillMaxSize()) {
                 SiteBar(
                     onClose = { vm.closeSite() },
                     onReload = { vm.reloadSite() },
                     switching = s.switchingLine,
                     onSwitchDone = { vm.finishSwitch() },
+                    onMeasured = { siteBarHeight = it },
                 )
-                Box(Modifier.fillMaxSize()) {
-                    // The WebView itself is the AndroidView above; this only holds its place.
+                if (s.siteLoading) {
+                    LinearProgressIndicator(
+                        modifier = Modifier.fillMaxWidth().height(2.dp),
+                        color = c.primary,
+                        backgroundColor = c.divider,
+                    )
                 }
             }
         } else {
@@ -263,12 +287,16 @@ private fun SiteBar(
     onReload: () -> Unit,
     switching: Boolean = false,
     onSwitchDone: () -> Unit = {},
+    onMeasured: (Dp) -> Unit = {},
 ) {
     val c = appColors()
     val closeLabel = stringResource(R.string.close)
     val reloadLabel = stringResource(R.string.site_reload)
+    val density = LocalDensity.current
     Row(
-        Modifier.fillMaxWidth().statusBarsPadding().background(c.bg).padding(horizontal = 14.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().statusBarsPadding().background(c.bg)
+            .onSizeChanged { onMeasured(with(density) { it.height.toDp() }) }
+            .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -296,11 +324,19 @@ private fun SiteBar(
         }
         Clickable(
             onClick = if (switching) onSwitchDone else onReload,
-            modifier = Modifier.size(44.dp).semantics { contentDescription = reloadLabel },
+            modifier = if (switching) {
+                // The words need their own width; a 44 dp box cut them in half.
+                Modifier.defaultMinSize(minHeight = 44.dp).wrapContentWidth()
+                    .clip(RoundedCornerShape(50)).background(c.primarySoft)
+                    .padding(horizontal = 14.dp, vertical = 8.dp)
+                    .semantics { contentDescription = reloadLabel }
+            } else {
+                Modifier.size(44.dp).semantics { contentDescription = reloadLabel }
+            },
         ) {
             if (switching) {
-                Box(Modifier.padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
-                    Body(stringResource(R.string.switch_done_refresh), 13f, c.primary, FontWeight.SemiBold)
+                Box(contentAlignment = Alignment.Center) {
+                    Body(stringResource(R.string.switch_done_refresh), 13f, c.primarySoftInk, FontWeight.SemiBold)
                 }
             } else {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

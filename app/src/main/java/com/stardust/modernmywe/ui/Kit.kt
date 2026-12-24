@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -102,6 +103,16 @@ fun Body(
 fun Modifier.mirrorInRtl(): Modifier {
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     return if (rtl) this.scale(scaleX = -1f, scaleY = 1f) else this
+}
+
+/**
+ * A forward chevron: the same glyph the One UI back arrow uses, turned to point the way the reader
+ * goes. The layout direction already flips the drawing, so the rotation is only needed in LTR.
+ */
+@Composable
+fun Modifier.forwardChevron(): Modifier {
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    return this.rotate(if (rtl) 0f else 180f)
 }
 
 /** The four bottom-bar glyphs, in a fixed 24 dp box whatever the screen size. */

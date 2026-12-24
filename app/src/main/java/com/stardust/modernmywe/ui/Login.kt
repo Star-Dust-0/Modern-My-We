@@ -2,6 +2,7 @@ package com.stardust.modernmywe.ui
 
 import android.graphics.BitmapFactory
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -363,20 +364,21 @@ private fun FieldLabel(text: String) {
 @Composable
 private fun PillSwitch(on: Boolean, onToggle: () -> Unit) {
     val c = appColors()
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val travel by animateDpAsState(if (on) 22.dp else 0.dp, label = "pillSwitch")
+    // The track colour moves with the thumb instead of snapping.
+    val track by animateColorAsState(if (on) c.primary else c.track, label = "pillTrack")
     val label = stringResource(R.string.remember_me)
     Box(
         Modifier
             .size(width = 52.dp, height = 30.dp)
             .clip(RoundedCornerShape(50))
-            .background(if (on) c.primary else c.track)
+            .background(track)
             .padding(3.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
         Box(
             Modifier
-                .offset(x = if (rtl) -travel else travel)
+                .offset(x = travel)
                 .size(24.dp)
                 .clip(CircleShape)
                 .background(Color.White),

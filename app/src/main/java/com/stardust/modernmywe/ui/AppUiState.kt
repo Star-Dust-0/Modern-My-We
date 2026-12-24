@@ -81,4 +81,6 @@ data class AppUiState(
     val rememberMe: Boolean = true,
     /** True while the embedded site is open because the user asked to switch lines. */
     val switchingLine: Boolean = false,
+    /** True while the embedded page is still loading, so the bar over it can show progress. */
+    val siteLoading: Boolean = false,
 )

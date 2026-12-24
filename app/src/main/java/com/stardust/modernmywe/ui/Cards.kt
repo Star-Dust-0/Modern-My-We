@@ -64,6 +64,14 @@ fun planName(d: LineData): String {
     return if (arabic && !ar.isNullOrBlank()) ar else plan.name
 }
 
+/** The name of an add-on, in the portal's own Arabic name when it sent one. */
+@Composable
+fun addOnName(a: AddOn): String {
+    val ar = a.nameAr
+    val arabic = androidx.compose.ui.platform.LocalConfiguration.current.locales.get(0).language == "ar"
+    return if (arabic && !ar.isNullOrBlank()) ar else a.name
+}
+
 /** The account row: the holder, the line, and the plan pill. The whole row opens the line picker. */
 @Composable
 fun AccountSummaryCard(d: LineData, onOpen: () -> Unit) {
@@ -98,7 +106,7 @@ fun AccountSummaryCard(d: LineData, onOpen: () -> Unit) {
                     painterResource(Oui.back),
                     contentDescription = null,
                     tint = c.primarySoftInk,
-                    modifier = Modifier.size(14.dp).mirrorInRtl(),
+                    modifier = Modifier.size(14.dp).forwardChevron(),
                 )
             }
         }
@@ -340,7 +348,7 @@ fun AddOnsCard(addOns: List<AddOn>) {
                 Box(Modifier.fillMaxWidth().height(1.dp).background(c.divider))
                 Spacer(Modifier.height(10.dp))
             }
-            Body(a.name, 15f, c.ink, FontWeight.SemiBold)
+            Body(addOnName(a), 15f, c.ink, FontWeight.SemiBold)
             val expires = a.expiryMillis?.let { stringResource(R.string.expires, fmtDay(it)) }.orEmpty()
             val price = a.priceEgp?.let { "${fmtMoney(it)} ${stringResource(R.string.currency_egp)}" }.orEmpty()
             val sub = listOf(expires, price).filter { it.isNotEmpty() }.joinToString("  \u00B7  ")
@@ -420,7 +428,7 @@ fun GroupedMenuCard(title: String, rows: List<MenuRow>) {
                                 painterResource(Oui.back),
                                 contentDescription = null,
                                 tint = c.ter,
-                                modifier = Modifier.size(16.dp).mirrorInRtl(),
+                                modifier = Modifier.size(16.dp).forwardChevron(),
                             )
                         }
                     }

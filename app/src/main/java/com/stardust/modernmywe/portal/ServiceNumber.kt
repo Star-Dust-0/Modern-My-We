@@ -30,9 +30,25 @@ object ServiceNumbers {
      * +20 100 000 0000 is 01000000000.
      */
     fun digits(raw: String): String {
-        val d = raw.filter { it.isDigit() }
-        if (d.length == 12 && d.startsWith("20")) return "0" + d.substring(2)
-        return d.take(MAX_DIGITS)
+        // Any Unicode decimal digit is accepted, so a number typed on an Arabic keyboard
+        // (٠١٢٣...) or a Persian one (۰۱۲۳...) is the same number as its ASCII form.
+        val ascii = StringBuilder(raw.length)
+        for (ch in raw) {
+            val v = Character.getNumericValue(ch)
+            if (v in 0..9 && Character.isDigit(ch)) ascii.append(('0'.code + v).toChar())
+        }
+        val d = ascii.toString()
+        // A number pasted in its international form is put back into the local one the portal's
+        // own field asks for: +20 100 000 0000 -> 01000000000, +20 2 23456789 -> 0223456789,
+        // 0020 3 5432100 -> 035432100. A local number always starts with 0, so a leading "20"
+        // can only be the country code.
+        val withoutCountry = when {
+            d.startsWith("0020") && d.length in 12..14 -> d.substring(4)
+            d.startsWith("20") && d.length in 10..12 -> d.substring(2)
+            else -> null
+        }
+        val local = if (withoutCountry != null && withoutCountry.length in 8..10) "0" + withoutCountry else d
+        return local.take(MAX_DIGITS)
     }
 
     fun kind(raw: String): LineKind {

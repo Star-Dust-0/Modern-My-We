@@ -66,7 +66,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** The background read of the page's service-type list for the number being typed. */
     private var typeWatch: Job? = null
 
-    private val _state = MutableStateFlow(AppUiState())
+    // The appearance the user chose is read before the first frame, so the app never opens in the
+    // wrong theme and then flips.
+    private val _state = MutableStateFlow(AppUiState(themeMode = ThemePref.load(app)))
     val state: StateFlow<AppUiState> = _state.asStateFlow()
 
     init {
@@ -117,6 +119,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         viewModelScope.launch {
             bridge.captcha.collect { bytes -> if (bytes != null) _state.update { it.copy(captcha = CaptchaData(bytes)) } }
+        }
+        viewModelScope.launch {
+            bridge.loading.collect { v -> _state.update { it.copy(siteLoading = v) } }
         }
         // A failed main frame must not leave the app waiting for data that will never arrive.
         viewModelScope.launch {

@@ -92,6 +92,24 @@ shot saved_sheet_ar --ez demo true --es screen saved_sheet
 shot update_ar --ez demo true --es screen update
 shot about_ar --ez demo true --es screen about
 
+# The sign-in screen's own options panel, opened with one tap on its button
+adb shell am force-stop com.stardust.modernmywe
+adb shell am start -n com.stardust.modernmywe/.MainActivity --ez demo true --es screen login
+sleep 7
+adb shell input tap 948 210
+sleep 3
+adb exec-out screencap -p > shots/login_menu.png
+adb shell input keyevent 4
+sleep 1
+
+# The rest of the More screen, where the update and about rows are
+adb shell am force-stop com.stardust.modernmywe
+adb shell am start -n com.stardust.modernmywe/.MainActivity --ez demo true --es screen account
+sleep 7
+adb shell input swipe 540 1800 540 700 300
+sleep 2
+adb exec-out screencap -p > shots/account_more.png
+
 # The home overflow menu, opened with one tap on the header's own button
 adb shell am force-stop com.stardust.modernmywe
 adb shell am start -n com.stardust.modernmywe/.MainActivity --ez demo true --es screen home

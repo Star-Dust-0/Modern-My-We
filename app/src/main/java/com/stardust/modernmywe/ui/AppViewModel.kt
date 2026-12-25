@@ -163,7 +163,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 tab = when (launch.screen) {
                     "usage" -> 1
                     "recharges" -> 2
-                    "account" -> 3
+                    "account", "signout_sheet" -> 3
                     else -> 0
                 },
                 hasSavedCreds = !launch.demo && Vault.hasSaved(app),

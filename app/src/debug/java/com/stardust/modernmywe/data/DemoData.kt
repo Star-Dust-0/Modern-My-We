@@ -27,5 +27,7 @@ object DemoData {
         lineCount = 2,
         lines = listOf(LineRef("01500000000"), LineRef("01511111111")),
         subscriberName = "Ahmed Mostafa",
+        // A bill, so the card that shows one is in the captured screens too.
+        bill = BillInfo(amountDueEgp = 275.50, dueDateMillis = 1805925600000L, status = "UNPAID"),
     )
 }

@@ -91,13 +91,28 @@ class PortalController(private val bridge: PortalBridge) {
 
     fun hasData(): Boolean = hasData(bridge.responses.value)
 
-    private fun hasData(items: List<Captured>): Boolean =
-        // A landline or a postpaid account may never send queryFreeUnit, so any of the account's
-        // own answers counts as data: waiting for a pair that will not come is the old stall.
-        items.any {
-            it.url.contains("queryFreeUnit") || it.url.contains("queryBalance") ||
-                it.url.contains("getSubscribedOfferings")
-        }
+    /** The list [hasData] last looked at, so a burst of page events reads the answers once. */
+    private var checked: List<Captured>? = null
+    private var checkedResult = false
+
+    /**
+     * Whether the portal has answered with the account's own data.
+     *
+     * A landline or a postpaid account may never send queryFreeUnit, so any of the account's own
+     * answers counts: waiting for a pair that will not come is the old stall. But an answer only
+     * counts when the portal accepted it. A pre-login response with a non-200 status, or a body
+     * whose header carries a retCode other than "0", is a refusal - reading it as data is what
+     * made the first tap of a sign-in bounce straight back to the form.
+     *
+     * The parser decides, so this can never call something data that the app cannot then show.
+     */
+    private fun hasData(items: List<Captured>): Boolean {
+        if (items === checked) return checkedResult
+        val result = PortalParser.hasData(items)
+        checked = items
+        checkedResult = result
+        return result
+    }
 
     // ---- talking to the page -------------------------------------------------------------
 
@@ -222,10 +237,24 @@ class PortalController(private val bridge: PortalBridge) {
         // 1. The portal's own form. "Still loading" is not "the portal changed": the page is a large
         //    app on a phone connection, so this waits on the page's own signals with a real budget,
         //    and it only calls the portal changed once the form is there without the field we fill.
+        //
+        //    A load already in flight is waited for, not replaced. Loading the dashboard a second
+        //    time aborted the page's own first load, and that is what swallowed the first tap: the
+        //    session the page had just made was thrown away with the page.
         if (!formReady()) {
             stage(WorkStage.LoadingPage)
-            w.loadUrl(PortalHooks.HOME)
-            awaitForm(FORM_WAIT_MS)
+            val here = w.url.orEmpty()
+            val loadingOnPortal = bridge.loading.value && !bridge.failed.value && here.startsWith(PORTAL_ORIGIN)
+            if (loadingOnPortal) {
+                if (!awaitForm(FORM_WAIT_MS)) {
+                    // Still no form after the page's own load settled: start it over once.
+                    w.loadUrl(PortalHooks.HOME)
+                    awaitForm(FORM_WAIT_MS)
+                }
+            } else {
+                w.loadUrl(PortalHooks.HOME)
+                awaitForm(FORM_WAIT_MS)
+            }
         }
         if (hasData()) {
             stage(WorkStage.Idle)
@@ -244,7 +273,13 @@ class PortalController(private val bridge: PortalBridge) {
             // 2. The number, on its own. The page decides from it whether it also needs the service
             //    type, so the number has to be in the field before that question is asked.
             stage(WorkStage.SigningIn)
-            val typed = try { JSONObject(eval(LoginJs.setNumber(number))) } catch (e: Exception) { null }
+            var typed = try { JSONObject(eval(LoginJs.setNumber(number))) } catch (e: Exception) { null }
+            // A value the page did not take (a field React had not wired up yet) is typed once more
+            // instead of being pressed into a form that is still empty.
+            if (typed?.optBoolean("ok") != true && typed?.optBoolean("form") == true) {
+                delay(TYPE_RETRY_MS)
+                typed = try { JSONObject(eval(LoginJs.setNumber(number))) } catch (e: Exception) { null }
+            }
             if (typed == null) return@withTimeoutOrNull PortalResult.Failed(PortalError.Slow)
             if (!typed.optBoolean("form")) {
                 // A page that is gone is not a changed portal: only a form this app cannot fill is.
@@ -283,7 +318,14 @@ class PortalController(private val bridge: PortalBridge) {
 
             // 4. The password, then the page's own button once the page has taken both values.
             stage(WorkStage.SigningIn)
-            eval(LoginJs.setPassword(password))
+            var typedPassword = try { JSONObject(eval(LoginJs.setPassword(password))) } catch (e: Exception) { null }
+            if (typedPassword?.optBoolean("ok") != true && typedPassword?.optBoolean("form") == true) {
+                delay(TYPE_RETRY_MS)
+                typedPassword = try { JSONObject(eval(LoginJs.setPassword(password))) } catch (e: Exception) { null }
+            }
+            // A short breath after typing, so Ant Design has re-rendered its form state before the
+            // click: a click on the state before it lands is swallowed and ends in a timeout.
+            delay(TYPE_SETTLE_MS)
             when (press(FORM_WAIT_MS)) {
                 Press.NoButton -> {
                     // Same rule: no button at all on a page that still has the form is a changed
@@ -427,11 +469,26 @@ class PortalController(private val bridge: PortalBridge) {
             }
             false
         }
-        if (hasData()) return PortalResult.Ready
+        if (hasData()) {
+            // The balance can land a fraction of a second before the usage tabs. Handing the screen
+            // over that early is what flashed "the portal returned no usage for this line" on a
+            // mobile line; this gives the usage answer its moment before the app calls it missing.
+            awaitFreeUnit(FREE_UNIT_GRACE_MS)
+            return PortalResult.Ready
+        }
         if (bridge.failed.value) return PortalResult.Failed(PortalError.Offline)
         image?.let { return PortalResult.NeedsCaptcha(it) }
         failure?.let { return PortalResult.Failed(it, failureText) }
         return PortalResult.Failed(if (settled) PortalError.CodeNotAccepted else PortalError.Slow)
+    }
+
+    /**
+     * Waits for the usage tabs' own answer, unless it is already in, for at most [ms]. A postpaid or
+     * a landline never sends one, so this can only ever cost that short wait, never a stall.
+     */
+    private suspend fun awaitFreeUnit(ms: Long) {
+        if (bridge.responses.value.any { it.url.contains(FREE_UNIT_PATH) }) return
+        withTimeoutOrNull(ms) { bridge.responses.first { list -> list.any { it.url.contains(FREE_UNIT_PATH) } } }
     }
 
     /** Types the code the user read into the page's own dialog and confirms it. */
@@ -521,6 +578,21 @@ class PortalController(private val bridge: PortalBridge) {
 
         /** How long the page may take to put its own form up on a slow phone connection. */
         private const val FORM_WAIT_MS = 90_000L
+
+        /** The portal's own origin, as the allowlist in [PortalHooks] spells it. */
+        private const val PORTAL_ORIGIN = "https://my.te.eg"
+
+        /** The path whose answer carries the usage tabs. */
+        private const val FREE_UNIT_PATH = "queryFreeUnit"
+
+        /** How long the usage tabs get after the rest of the account data has arrived. */
+        private const val FREE_UNIT_GRACE_MS = 1_500L
+
+        /** A field the page did not take on the first try is typed again after this. */
+        private const val TYPE_RETRY_MS = 200L
+
+        /** A breath after the password, so the page re-renders before its button is pressed. */
+        private const val TYPE_SETTLE_MS = 150L
 
         private const val TAG = "MMW"
         private const val SETTLE_MS = 900L

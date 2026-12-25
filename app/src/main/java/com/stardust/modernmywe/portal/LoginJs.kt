@@ -307,10 +307,10 @@ $NUMBER_INPUT
   for (var k = 0; k < bs.length; k++) {
     if (vis(bs[k]) && String(bs[k].className).indexOf('ant-btn-primary') !== -1) out.ok = true;
   }
-  // The page's own error line. Its class has changed between builds, so this looks at the alert and
-  // form containers it uses now, and at the words inside those containers only. Reading the whole
-  // body picked up ordinary words in the footer and the help text and called them a refusal.
-  var e = document.querySelector('.ant-form-item-explain-error, .ant-message-notice-content, .ant-message-error, .ant-alert-message, .ant-alert, .ant-notification-notice-message, .ant-modal-body, [role=alert]');
+  // The page's own error line. Only an error element is read as a refusal: Ant Design's message,
+  // alert, notification and modal containers also hold loading, info and success notices, and a
+  // sign-in that really authenticated while one of those was on screen was reported as refused.
+  var e = document.querySelector('.ant-form-item-explain-error, .ant-message-error, .ant-alert-error, .ant-notification-notice-error, .ant-alert-error .ant-alert-message');
   if (vis(e)) out.err = (e.innerText || '').trim().slice(0, 200);
   if (!out.err) {
     var words = /(incorrect|invalid|wrong|not match|failed|error|\u062e\u0637\u0623|\u063a\u064a\u0631 \u0635\u062d\u064a\u062d|\u0645\u0634 \u0635\u062d\u064a\u062d|\u0641\u0634\u0644)/i;
@@ -319,6 +319,9 @@ $NUMBER_INPUT
       var scope = scopes[s];
       if (!vis(scope)) continue;
       if (scope.closest && scope.closest('footer, nav')) continue;
+      // A success, a loading spinner and an info line are not refusals, whatever words they carry.
+      if (scope.querySelector && scope.querySelector('.ant-message-success, .ant-message-loading, .ant-message-info, .ant-notification-notice-success, .ant-notification-notice-info')) continue;
+      if (/ant-message-success|ant-message-loading|ant-message-info/.test(String(scope.className || ''))) continue;
       var lines = (scope.innerText || '').split('\n');
       for (var m = lines.length - 1; m >= 0; m--) {
         var line = (lines[m] || '').trim();

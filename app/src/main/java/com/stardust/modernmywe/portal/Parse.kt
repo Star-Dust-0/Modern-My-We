@@ -151,6 +151,14 @@ object PortalParser {
     }
 
     /**
+     * Whether these answers already carry the account's own data, which is the question the sign-in
+     * flow asks on every page event. It is the same decision [parse] makes, so a refusal - a
+     * non-200 status, or a header whose retCode is not "0", or an answer with no body - can never
+     * be read as data by one and as nothing by the other.
+     */
+    fun hasData(items: List<Captured>): Boolean = parse(items) != null
+
+    /**
      * Returns null only when the portal accepted nothing at all. A landline, a postpaid line and a
      * OneLine account may never answer queryFreeUnit: waiting for it stalled those accounts at
      * "signed in, no account data" while the answers that did arrive were enough to show them.

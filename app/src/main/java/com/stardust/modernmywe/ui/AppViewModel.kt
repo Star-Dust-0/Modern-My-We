@@ -6,6 +6,7 @@ import android.webkit.WebView
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.stardust.modernmywe.BuildConfig
 import com.stardust.modernmywe.R
 import com.stardust.modernmywe.data.LineCache
 import com.stardust.modernmywe.demo.Demos
@@ -18,14 +19,20 @@ import com.stardust.modernmywe.portal.PortalParser
 import com.stardust.modernmywe.portal.PortalResult
 import com.stardust.modernmywe.portal.ServiceNumbers
 import com.stardust.modernmywe.portal.WorkStage
+import com.stardust.modernmywe.security.SavedAccountMeta
 import com.stardust.modernmywe.security.Unlock
 import com.stardust.modernmywe.security.Vault
+import com.stardust.modernmywe.update.AppUpdater
+import com.stardust.modernmywe.update.InstallLaunchResult
+import com.stardust.modernmywe.update.ReleaseInfo
+import com.stardust.modernmywe.update.UpdateState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.debounce
@@ -149,6 +156,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (started) return
         started = true
         val app = getApplication<Application>()
+        val saved = if (launch.demo) Demos.savedAccounts() else Vault.listAccounts(app)
         _state.update {
             it.copy(
                 demo = launch.demo,
@@ -159,6 +167,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     else -> 0
                 },
                 hasSavedCreds = !launch.demo && Vault.hasSaved(app),
+                savedAccounts = saved,
             )
         }
         if (launch.number.isNotBlank()) {
@@ -171,11 +180,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             _state.update {
                 it.copy(
                     phase = when (launch.screen) {
-                        "login", "login_error", "login_landline" -> AppPhase.Login
+                        "login", "login_error", "login_landline", "login_saved" -> AppPhase.Login
                         "login_busy" -> AppPhase.Working
                         "unlock" -> AppPhase.Locked
                         else -> AppPhase.Ready
                     },
+                    // The two app sheets, so they can be captured like any other screen.
+                    sheet = when (launch.screen) {
+                        "update" -> AppSheet.Update
+                        "about" -> AppSheet.About
+                        "saved_sheet" -> AppSheet.SavedAccounts
+                        "signout_sheet" -> AppSheet.SignOut
+                        else -> null
+                    },
+                    updateState = if (launch.screen == "update") DEMO_UPDATE else UpdateState.Idle,
                     lineData = Demos.line(),
                     captcha = if (launch.screen == "login_error") Demos.captcha()?.let { CaptchaData(it) } else null,
                     // A mobile's form has no service-type list at all; the landline screen is the one
@@ -201,27 +219,39 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             _state.update { it.copy(phase = AppPhase.Login, error = AppError(AppErrorKind.NoBiometric)) }
             return
         }
+        if (saved.size > 1) {
+            // Several lines are saved, so the sign-in screen lists them and one tap opens the one the
+            // owner picked. Asking for a fingerprint on launch would be choosing a line for them.
+            _state.update { it.copy(phase = AppPhase.Login) }
+            return
+        }
         unlock()
     }
 
     // ---- unlocking -----------------------------------------------------------------------
 
+    /**
+     * Opens the one saved line on this phone. With a single saved account there is nothing to choose,
+     * so the fingerprint prompt is the first thing the owner sees; an older single blob is adopted
+     * into the saved list here, with no second prompt, because its bytes are moved not re-encrypted.
+     */
     fun unlock() {
         val act = host ?: return
         val app = getApplication<Application>()
-        _state.update { it.copy(phase = AppPhase.Locked, busy = true, error = null) }
+        val only = _state.value.savedAccounts.firstOrNull()
+        _state.update { it.copy(phase = AppPhase.Locked, busy = true, error = null, activeAccountId = only?.id) }
         val cipher: Cipher = try {
-            Vault.decryptCipher(app)
+            if (only != null) Vault.decryptCipher(app, only.id) else Vault.legacyDecryptCipher(app)
         } catch (e: KeyPermanentlyInvalidatedException) {
-            Vault.wipe(app)
+            Vault.wipeAll(app)
             _state.update {
-                it.copy(phase = AppPhase.Login, busy = false, hasSavedCreds = false, error = AppError(AppErrorKind.FingerprintsChanged))
+                it.copy(phase = AppPhase.Login, busy = false, hasSavedCreds = false, savedAccounts = emptyList(), error = AppError(AppErrorKind.FingerprintsChanged))
             }
             return
         } catch (e: Exception) {
-            Vault.wipe(app)
+            Vault.wipeAll(app)
             _state.update {
-                it.copy(phase = AppPhase.Login, busy = false, hasSavedCreds = false, error = AppError(AppErrorKind.VaultUnreadable))
+                it.copy(phase = AppPhase.Login, busy = false, hasSavedCreds = false, savedAccounts = emptyList(), error = AppError(AppErrorKind.VaultUnreadable))
             }
             return
         }
@@ -231,27 +261,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             getApplication<Application>().getString(R.string.biometric_unlock_subtitle),
             getApplication<Application>().getString(R.string.cancel),
             onOk = { ok ->
-                val creds = try { Creds.from(Vault.read(app, ok)) } catch (e: Exception) { null }
+                val plain = try {
+                    if (only != null) Vault.readAccount(app, ok, only.id) else Vault.readLegacy(app, ok)
+                } catch (e: Exception) { null }
+                val creds = plain?.let { Creds.from(it) }
                 if (creds == null) {
-                    Vault.wipe(app)
+                    Vault.wipeAll(app)
                     _state.update {
-                        it.copy(phase = AppPhase.Login, busy = false, hasSavedCreds = false, error = AppError(AppErrorKind.VaultUnreadable))
+                        it.copy(phase = AppPhase.Login, busy = false, hasSavedCreds = false, savedAccounts = emptyList(), error = AppError(AppErrorKind.VaultUnreadable))
                     }
                 } else {
-                    session = creds
-                    // The last line the portal sent is shown at once, then refreshed from the portal.
-                    val cached = LineCache.load(app)
-                    _state.update {
-                        it.copy(
-                            number = creds.number,
-                            busy = false,
-                            phase = AppPhase.Working,
-                            lineData = cached?.data ?: it.lineData,
-                            lastUpdatedMillis = cached?.atMillis ?: it.lastUpdatedMillis,
-                            fromCache = cached != null,
-                        )
-                    }
-                    signIn(creds)
+                    val meta = only ?: SavedAccountMeta(
+                        id = SavedAccountMeta.idFor(creds.number, creds.serviceType),
+                        number = creds.number,
+                        serviceType = creds.serviceType,
+                        lastUsedMillis = System.currentTimeMillis(),
+                    )
+                    if (only == null) Vault.adoptLegacy(app, meta)
+                    openAccount(creds, meta)
                 }
             },
             onFail = {
@@ -260,9 +287,89 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         )
     }
 
+    /**
+     * Opens one saved line the owner picked on the sign-in screen: one fingerprint, then the line.
+     * The portal's cookies are dropped first when the line is not the one the page is already on,
+     * so the dashboard the app reads belongs to the line it is about to show.
+     */
+    fun unlockAccount(accountId: String) {
+        val act = host ?: return
+        val app = getApplication<Application>()
+        val meta = _state.value.savedAccounts.firstOrNull { it.id == accountId } ?: return
+        if (!Unlock.available(app)) {
+            _state.update { it.copy(error = AppError(AppErrorKind.NoBiometric)) }
+            return
+        }
+        _state.update { it.copy(phase = AppPhase.Locked, busy = true, error = null, activeAccountId = accountId) }
+        val cipher: Cipher = try {
+            Vault.decryptCipher(app, accountId)
+        } catch (e: KeyPermanentlyInvalidatedException) {
+            Vault.wipeAll(app)
+            _state.update {
+                it.copy(phase = AppPhase.Login, busy = false, hasSavedCreds = false, savedAccounts = emptyList(), error = AppError(AppErrorKind.FingerprintsChanged))
+            }
+            return
+        } catch (e: Exception) {
+            Vault.wipeAll(app)
+            _state.update {
+                it.copy(phase = AppPhase.Login, busy = false, hasSavedCreds = false, savedAccounts = emptyList(), error = AppError(AppErrorKind.VaultUnreadable))
+            }
+            return
+        }
+        Unlock.prompt(
+            act, cipher,
+            getApplication<Application>().getString(R.string.biometric_unlock_title),
+            meta.label?.takeIf { it.isNotBlank() } ?: meta.number,
+            getApplication<Application>().getString(R.string.cancel),
+            onOk = { ok ->
+                val creds = try { Creds.from(Vault.readAccount(app, ok, accountId)) } catch (e: Exception) { null }
+                if (creds == null) {
+                    _state.update {
+                        it.copy(busy = false, phase = AppPhase.Locked, error = AppError(AppErrorKind.VaultUnreadable))
+                    }
+                } else {
+                    openAccount(creds, meta)
+                }
+            },
+            onFail = {
+                _state.update { it.copy(busy = false, phase = AppPhase.Locked, error = AppError(AppErrorKind.UnlockCancelled)) }
+            },
+        )
+    }
+
+    /** Puts an unlocked line on screen and signs it in; the cache of that line shows in the meantime. */
+    private fun openAccount(creds: Creds, meta: SavedAccountMeta) {
+        val app = getApplication<Application>()
+        val switching = session?.number != null && session?.number != creds.number
+        if (switching) {
+            controller.clearCookies()
+            bridge.clear()
+        }
+        session = creds
+        Vault.touchAccount(app, meta.id, System.currentTimeMillis())
+        val cached = LineCache.load(app, creds.number)
+        _state.update {
+            it.copy(
+                number = creds.number,
+                busy = false,
+                phase = AppPhase.Working,
+                lineData = cached?.data ?: it.lineData,
+                lastUpdatedMillis = cached?.atMillis ?: it.lastUpdatedMillis,
+                fromCache = cached != null,
+                activeAccountId = meta.id,
+                savedAccounts = Vault.listAccounts(app),
+                hasSavedCreds = true,
+                sheet = null,
+            )
+        }
+        signIn(creds)
+    }
+
     fun usePassword() {
         session = null
-        _state.update { it.copy(phase = AppPhase.Login, password = "", error = null, captcha = null) }
+        _state.update {
+            it.copy(phase = AppPhase.Login, password = "", error = null, captcha = null, activeAccountId = null, sheet = null)
+        }
     }
 
     // ---- signing in ----------------------------------------------------------------------
@@ -387,6 +494,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         error = null, captcha = null, code = "", password = "",
                     )
                 }
+                _state.value.activeAccountId?.let { id ->
+                    Vault.touchAccount(getApplication(), id, System.currentTimeMillis())
+                    _state.update { it.copy(savedAccounts = Vault.listAccounts(getApplication())) }
+                }
                 pendingSave?.let { creds ->
                     pendingSave = null
                     saveCreds(creds)
@@ -433,6 +544,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         PortalError.Rejected -> AppErrorKind.Rejected
     }
 
+    /**
+     * Saves the line the owner just signed in to as one more saved account: one biometric prompt,
+     * one encrypted blob, one entry in the index. A line that is already saved keeps its nickname.
+     */
     private fun saveCreds(creds: Creds) {
         val app = getApplication<Application>()
         val act = host
@@ -440,6 +555,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             _state.update { it.copy(note = AppNote.SaveUnavailable) }
             return
         }
+        val meta = SavedAccountMeta(
+            id = SavedAccountMeta.idFor(creds.number, creds.serviceType),
+            number = creds.number,
+            serviceType = creds.serviceType,
+            lastUsedMillis = System.currentTimeMillis(),
+        )
         val cipher = try {
             Vault.encryptCipher()
         } catch (e: Exception) {
@@ -452,13 +573,113 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             getApplication<Application>().getString(R.string.biometric_save_subtitle),
             getApplication<Application>().getString(R.string.cancel),
             onOk = { ok ->
-                runCatching { Vault.store(app, ok, creds.toJson()) }
-                    .onSuccess { _state.update { it.copy(hasSavedCreds = true) } }
+                runCatching { Vault.storeAccount(app, ok, meta, creds.toJson()) }
+                    .onSuccess {
+                        _state.update {
+                            it.copy(
+                                hasSavedCreds = true,
+                                savedAccounts = Vault.listAccounts(app),
+                                activeAccountId = meta.id,
+                            )
+                        }
+                    }
                     .onFailure { _state.update { it.copy(note = AppNote.SaveFailed) } }
             },
             onFail = { _state.update { it.copy(note = AppNote.NotSaved) } },
         )
     }
+
+    // ---- the saved accounts' own management ------------------------------------------------
+
+    /** Renames a saved line, or clears its nickname when [label] is blank. */
+    fun renameSavedAccount(accountId: String, label: String?) {
+        val app = getApplication<Application>()
+        Vault.renameAccount(app, accountId, label)
+        _state.update { it.copy(savedAccounts = Vault.listAccounts(app)) }
+    }
+
+    /**
+     * Removes one saved line: its blob, its entry, and the cached data of that number. Removing the
+     * line the session is on ends the session too, because there is nothing left to unlock it with.
+     */
+    fun removeSavedAccount(accountId: String) {
+        val app = getApplication<Application>()
+        val meta = _state.value.savedAccounts.firstOrNull { it.id == accountId }
+        Vault.removeAccount(app, accountId)
+        meta?.number?.let { LineCache.remove(app, it) }
+        val remaining = Vault.listAccounts(app)
+        val wasActive = _state.value.activeAccountId == accountId
+        if (wasActive) {
+            session = null
+            controller.clearCookies()
+            bridge.clear()
+        }
+        _state.update {
+            it.copy(
+                savedAccounts = remaining,
+                hasSavedCreds = Vault.hasSaved(app),
+                activeAccountId = if (wasActive) null else it.activeAccountId,
+                phase = if (wasActive) AppPhase.Login else it.phase,
+                lineData = if (wasActive) null else it.lineData,
+                lastUpdatedMillis = if (wasActive) null else it.lastUpdatedMillis,
+                fromCache = if (wasActive) false else it.fromCache,
+            )
+        }
+    }
+
+    /**
+     * Opens the sign-in form on a saved line so its password can be replaced: the number and the
+     * service type are filled in, the password is not, and "remember me" is on so the corrected
+     * sign-in replaces the saved blob when it succeeds.
+     */
+    fun editSavedAccount(accountId: String) {
+        val meta = _state.value.savedAccounts.firstOrNull { it.id == accountId } ?: return
+        _state.update {
+            it.copy(
+                phase = AppPhase.Login,
+                number = meta.number,
+                serviceType = meta.serviceType,
+                password = "",
+                code = "",
+                captcha = null,
+                error = null,
+                rememberMe = true,
+                activeAccountId = null,
+                sheet = null,
+            )
+        }
+        watchTypes(meta.number)
+    }
+
+    /** "Clear all saved accounts": every blob, the index, the key and every cached line. */
+    fun clearAllSaved() {
+        val app = getApplication<Application>()
+        Vault.wipeAll(app)
+        LineCache.clear(app)
+        controller.clearCookies()
+        bridge.clear()
+        session = null
+        pendingSave = null
+        _state.update {
+            it.copy(
+                savedAccounts = emptyList(),
+                hasSavedCreds = false,
+                activeAccountId = null,
+                phase = AppPhase.Login,
+                lineData = null,
+                lastUpdatedMillis = null,
+                fromCache = false,
+                sheet = null,
+                note = AppNote.SignedOut,
+            )
+        }
+    }
+
+    // ---- sheets --------------------------------------------------------------------------
+
+    fun openSheet(sheet: AppSheet?) { _state.update { it.copy(sheet = sheet) } }
+
+    fun closeSheet() { _state.update { it.copy(sheet = null) } }
 
     // ---- refresh and session -------------------------------------------------------------
 
@@ -480,21 +701,49 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun signOut() {
+    /**
+     * Signing out. By default the session and the portal's cookies go, and the saved sign-in stays,
+     * so the sign-in screen can offer it again with one fingerprint. [clearCredentials] is the other
+     * choice on the sheet: the saved sign-in and the cached line go with the session.
+     */
+    fun signOut(clearCredentials: Boolean = false) {
         val app = getApplication<Application>()
-        Vault.wipe(app)
-        LineCache.clear(app)
+        if (clearCredentials) {
+            Vault.wipeAll(app)
+            LineCache.clear(app)
+        }
         controller.clearCookies()
         session = null
         pendingSave = null
         rechargeRequested = false
         _state.update {
-            AppUiState(demo = it.demo, hasSavedCreds = false, phase = AppPhase.Login, note = AppNote.SignedOut)
+            it.copy(
+                phase = AppPhase.Login,
+                tab = 0,
+                lineData = null,
+                lastUpdatedMillis = null,
+                isRefreshing = false,
+                error = null,
+                captcha = null,
+                code = "",
+                password = "",
+                busy = false,
+                showSite = false,
+                switchingLine = false,
+                fromCache = false,
+                activeAccountId = null,
+                savedAccounts = if (clearCredentials) emptyList() else Vault.listAccounts(app),
+                hasSavedCreds = if (clearCredentials) false else Vault.hasSaved(app),
+                note = AppNote.SignedOut,
+            )
         }
     }
 
+    /** The sheet's destructive choice: the session, the saved sign-in and the cached line all go. */
+    fun signOutAndClear() = signOut(clearCredentials = true)
+
     /** The sign-in screen's own clear action. */
-    fun clearSaved() = signOut()
+    fun clearSaved() = signOut(clearCredentials = true)
 
     // ---- small intents -------------------------------------------------------------------
 
@@ -614,6 +863,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun clearNote() { _state.update { it.copy(note = null) } }
 
     private companion object {
+        /** The release the update sheet draws in the captured screens; no network is touched. */
+        val DEMO_UPDATE = UpdateState.Available(
+            latestVersion = "1.3.0",
+            currentVersion = "1.2.0",
+            releaseNotes = "\u2022 Single-tap sign-in fixed\n\u2022 Modern menus in dark and light\n\u2022 Saved accounts with one fingerprint\n\u2022 In-app updater",
+            apkUrl = AppUpdater.ALLOWED_APK_PREFIX + "v1.3.0/MyWE-1.3.0.apk",
+            apkName = "MyWE-1.3.0.apk",
+            apkSizeBytes = 2_900_000L,
+            releasePageUrl = AppUpdater.RELEASES_URL,
+        )
+
         /** How long the page's burst of answers is left to finish before it is parsed once. */
         const val RESPONSE_DEBOUNCE_MS = 150L
 
@@ -658,6 +918,122 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(showSite = true) }
     }
 
+
+    // ---- the in-app updater ----------------------------------------------------------------
+
+    private var updateJob: Job? = null
+    private var pendingRelease: ReleaseInfo? = null
+
+    /**
+     * Asks this repository's releases whether there is something newer than the build on the phone.
+     * The answer is one of the sheet's own states, so a failure is shown where the check was made.
+     */
+    fun checkForUpdates() {
+        if (updateJob?.isActive == true) return
+        val app = getApplication<Application>()
+        val current = BuildConfig.VERSION_NAME
+        _state.update { it.copy(updateState = UpdateState.Checking) }
+        updateJob = viewModelScope.launch {
+            val result = runCatching { AppUpdater.checkLatest(current) }
+            result.onSuccess { info ->
+                pendingRelease = info
+                _state.update {
+                    it.copy(
+                        updateState = when {
+                            info == null -> UpdateState.Error(app.getString(R.string.update_error_no_release))
+                            AppUpdater.compareVersions(info.latestVersion, current) > 0 -> UpdateState.Available(
+                                latestVersion = info.latestVersion,
+                                currentVersion = current,
+                                releaseNotes = info.releaseNotes,
+                                apkUrl = info.apkUrl,
+                                apkName = info.apkName,
+                                apkSizeBytes = info.apkSizeBytes,
+                                releasePageUrl = info.releasePageUrl,
+                            )
+                            else -> UpdateState.UpToDate(current)
+                        },
+                    )
+                }
+            }.onFailure {
+                _state.update {
+                    it.copy(updateState = UpdateState.Error(app.getString(R.string.update_error_network)))
+                }
+            }
+        }
+    }
+
+    /** Downloads the APK of the release the check found, reporting progress into the sheet. */
+    fun downloadUpdate() {
+        val available = _state.value.updateState as? UpdateState.Available ?: return
+        val info = pendingRelease ?: return
+        if (info.latestVersion != available.latestVersion) return
+        updateJob?.cancel()
+        _state.update {
+            it.copy(updateState = UpdateState.Downloading(info.latestVersion, 0f, 0L, info.apkSizeBytes))
+        }
+        updateJob = viewModelScope.launch {
+            try {
+                val file = AppUpdater.downloadApk(getApplication(), info) { done, total ->
+                    val progress = if (total > 0) (done.toFloat() / total).coerceIn(0f, 1f) else 0f
+                    _state.update { cur ->
+                        cur.copy(updateState = UpdateState.Downloading(info.latestVersion, progress, done, total))
+                    }
+                }
+                _state.update { it.copy(updateState = UpdateState.ReadyToInstall(info.latestVersion, file)) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update {
+                    it.copy(updateState = UpdateState.Error(getApplication<Application>().getString(R.string.update_error_download)))
+                }
+            }
+        }
+    }
+
+    /** Stops a download in flight and puts the release back on offer. */
+    fun cancelUpdateDownload() {
+        updateJob?.cancel()
+        updateJob = null
+        val info = pendingRelease
+        _state.update {
+            it.copy(
+                updateState = if (info != null) UpdateState.Available(
+                    latestVersion = info.latestVersion,
+                    currentVersion = BuildConfig.VERSION_NAME,
+                    releaseNotes = info.releaseNotes,
+                    apkUrl = info.apkUrl,
+                    apkName = info.apkName,
+                    apkSizeBytes = info.apkSizeBytes,
+                    releasePageUrl = info.releasePageUrl,
+                ) else UpdateState.Idle,
+            )
+        }
+    }
+
+    /** Hands the downloaded APK to Android's installer, or asks for the install permission first. */
+    fun installDownloadedUpdate() {
+        val ready = _state.value.updateState as? UpdateState.ReadyToInstall ?: return
+        when (AppUpdater.installApk(getApplication(), ready.apkFile)) {
+            InstallLaunchResult.Launched -> Unit
+            InstallLaunchResult.PermissionRequired -> _state.update { it.copy(note = AppNote.InstallPermission) }
+            InstallLaunchResult.Failed -> _state.update {
+                it.copy(updateState = UpdateState.Error(getApplication<Application>().getString(R.string.update_error_install)))
+            }
+        }
+    }
+
+    /** Opens the release page in the browser, for the cases the in-app flow cannot finish. */
+    fun openReleases() = openExternal(AppUpdater.RELEASES_URL)
+
+    fun openRepo() = openExternal(AppUpdater.REPO_URL)
+
+    private fun openExternal(url: String) {
+        val app = getApplication<Application>()
+        val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { app.startActivity(intent) }
+    }
+
     fun openBranchLocator() {
         val app = getApplication<Application>()
         val geo = android.content.Intent(
@@ -684,10 +1060,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * otherwise sends the user to the sign-in screen where "remember me" can turn it on.
      */
     fun toggleBiometric() {
-        val app = getApplication<Application>()
         if (_state.value.hasSavedCreds) {
-            Vault.wipe(app)
-            _state.update { it.copy(hasSavedCreds = false, note = AppNote.SignedOut) }
+            clearAllSaved()
         } else {
             usePassword()
         }

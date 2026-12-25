@@ -3,11 +3,16 @@ package com.stardust.modernmywe.ui
 import androidx.compose.runtime.Immutable
 import com.stardust.modernmywe.data.LineData
 import com.stardust.modernmywe.portal.WorkStage
+import com.stardust.modernmywe.security.SavedAccountMeta
+import com.stardust.modernmywe.update.UpdateState
 
 /** Debug-only start options so screens can be captured without a live account. */
 data class Launch(val demo: Boolean = false, val screen: String = "", val number: String = "")
 
 enum class AppPhase { Locked, Login, Working, Ready }
+
+/** The one sheet that can be open over a screen, so a screen never keeps a second copy of it. */
+enum class AppSheet { Line, Theme, SignOut, SavedAccounts, Update, About }
 
 /** What went wrong. The words come from the string resources, in the phone's language. */
 enum class AppErrorKind {
@@ -33,7 +38,7 @@ enum class AppErrorKind {
 data class AppError(val kind: AppErrorKind, val detail: String? = null)
 
 /** A short message for the user after an action, not an error. */
-enum class AppNote { SaveUnavailable, SaveFailed, NotSaved, SignedOut, SwitchLine, PortalChanged }
+enum class AppNote { SaveUnavailable, SaveFailed, NotSaved, SignedOut, SwitchLine, PortalChanged, InstallPermission }
 
 /**
  * The verification picture, compared by content instead of by array identity so a new copy of the
@@ -59,6 +64,14 @@ data class AppUiState(
     val captcha: CaptchaData? = null,
     val showSite: Boolean = false,
     val hasSavedCreds: Boolean = false,
+    /** The lines saved behind the fingerprint, newest used first. No passwords are in here. */
+    val savedAccounts: List<SavedAccountMeta> = emptyList(),
+    /** The saved account this session belongs to, when it was opened from the saved list. */
+    val activeAccountId: String? = null,
+    /** The sheet that is open right now, if any. */
+    val sheet: AppSheet? = null,
+    /** What the in-app updater is doing: idle, checking, up to date, available, downloading... */
+    val updateState: UpdateState = UpdateState.Idle,
     val selectedLineIndex: Int = 0,
     val number: String = "",
     val password: String = "",

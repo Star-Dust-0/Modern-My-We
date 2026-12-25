@@ -98,7 +98,8 @@
     <string name="update_now">Update the data now</string>
     <string name="version">Version</string>
     <string name="confirm_sign_out_title">Sign out?</string>
-    <string name="confirm_sign_out_body">The saved sign-in and the last data on this phone are cleared.</string>
+    <string name="confirm_sign_out_body">The last data on this phone is cleared. Your saved accounts stay, so you can pick one next time.</string>
+    <string name="sign_out_and_delete">Sign out and delete saved accounts</string>
     <string name="cancel">Cancel</string>
     <string name="close">Close</string>
     <string name="done">Done</string>
@@ -192,4 +193,58 @@
     <string name="recharge_summary_title">Total recharged</string>
     <string name="recent_transactions">Recent transactions</string>
     <string name="open_site_directly">Open my.te.eg directly</string>
+
+    <!-- bill -->
+    <string name="bill_title">Bill due</string>
+    <string name="bill_due">Due %1$s</string>
+    <string name="pay_on_site">Pay on my.te.eg</string>
+    <string name="recharge_count">%1$d recharges</string>
+
+    <!-- saved accounts -->
+    <string name="saved_accounts_title">Saved accounts</string>
+    <string name="saved_accounts_none">None saved</string>
+    <string name="saved_accounts_count">%1$d saved accounts</string>
+    <string name="manage">Manage</string>
+    <string name="or_sign_in_another">Or sign in with another number</string>
+    <string name="add_another_account">+ Add another account</string>
+    <string name="clear_all_saved">Clear all saved accounts</string>
+    <string name="rename">Rename</string>
+    <string name="rename_title">Rename account</string>
+    <string name="rename_hint">Nickname, like Home DSL</string>
+    <string name="delete">Delete</string>
+    <string name="delete_account_title">Delete this account?</string>
+    <string name="delete_account_body">Its saved sign-in and its last data are removed from this phone.</string>
+    <string name="save">Save</string>
+    <string name="choose_another_account">Choose another account</string>
+    <string name="service_mobile">Mobile</string>
+    <string name="service_landline">Landline</string>
+
+    <!-- updater and about -->
+    <string name="app_update">Update</string>
+    <string name="app_update_subtitle">Check for app updates</string>
+    <string name="refresh_line_data">Refresh line data</string>
+    <string name="update_available_short">v%1$s available</string>
+    <string name="update_checking">Checking for updates…</string>
+    <string name="update_up_to_date">You\'re up to date</string>
+    <string name="update_current_version">Version %1$s</string>
+    <string name="update_check_again">Check again</string>
+    <string name="update_check">Check for updates</string>
+    <string name="update_version_pill">v%1$s → v%2$s</string>
+    <string name="update_version_pill_single">v%1$s</string>
+    <string name="update_download_install">Download and install</string>
+    <string name="update_open_github">Open on GitHub</string>
+    <string name="update_downloading">Downloading… %1$d%%</string>
+    <string name="update_progress_sizes">%1$s / %2$s</string>
+    <string name="update_ready">Update ready to install</string>
+    <string name="update_ready_body">Android asks you to confirm the install before anything is replaced.</string>
+    <string name="update_install">Install update</string>
+    <string name="update_try_again">Try again</string>
+    <string name="update_error_no_release">This repository has no release with an APK yet.</string>
+    <string name="update_error_network">GitHub could not be reached. Check your connection and try again.</string>
+    <string name="update_error_download">The update could not be downloaded.</string>
+    <string name="update_error_install">The installer could not be opened.</string>
+    <string name="note_install_permission">Allow installs from My WE, then tap Install update again.</string>
+    <string name="about_title">About</string>
+    <string name="about_description">Unofficial open-source dashboard for Telecom Egypt / WE lines. It signs in on my.te.eg itself and reads the line without changing anything, and the saved password stays encrypted on this phone.</string>
+    <string name="about_github">GitHub repository</string>
 </resources>

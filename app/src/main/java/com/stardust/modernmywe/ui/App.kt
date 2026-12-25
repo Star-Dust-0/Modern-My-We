@@ -60,6 +60,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.stardust.modernmywe.R
 import com.stardust.modernmywe.applySystemBars
 import com.stardust.modernmywe.portal.PortalHooks
+import com.stardust.modernmywe.update.UpdateState
 
 /**
  * The portal signs in and signs its own requests inside a WebView. The app types into the portal's
@@ -191,6 +192,7 @@ private fun AppContent(launch: Launch, dark: Boolean, vm: AppViewModel, s: AppUi
                                     onOtherSystems = { vm.openManagePlan() },
                                     onExtraPackages = { vm.openManagePlan() },
                                     onRechargeLog = { vm.selectTab(2) },
+                                    onRechargeSite = { vm.openRechargePage() },
                                     onBranch = { vm.openBranchLocator() },
                                     onSwitchLine = { vm.selectTab(3) },
                                 )
@@ -200,6 +202,7 @@ private fun AppContent(launch: Launch, dark: Boolean, vm: AppViewModel, s: AppUi
                                     onRefresh = { vm.refresh() },
                                     onManagePlan = { vm.openManagePlan() },
                                     onBrowseAddOns = { vm.openManagePlan() },
+                                    onPay = { vm.openRechargePage() },
                                 )
                                 2 -> RechargesScreen(
                                     d = data,
@@ -212,6 +215,7 @@ private fun AppContent(launch: Launch, dark: Boolean, vm: AppViewModel, s: AppUi
                                     hasSavedCreds = s.hasSavedCreds,
                                     onOpenSite = { vm.openSite() },
                                     onSignOut = { vm.signOut() },
+                                    onSignOutAndClear = { vm.signOutAndClear() },
                                     onSelectLine = { vm.selectLine(it) },
                                     themeMode = s.themeMode,
                                     onTheme = { vm.setTheme(it) },
@@ -220,6 +224,14 @@ private fun AppContent(launch: Launch, dark: Boolean, vm: AppViewModel, s: AppUi
                                     onRechargeLog = { vm.selectTab(2) },
                                     onRechargeOnSite = { vm.openRechargePage() },
                                     onBiometric = { vm.toggleBiometric() },
+                                    savedAccounts = s.savedAccounts,
+                                    activeAccountId = s.activeAccountId,
+                                    sheet = s.sheet,
+                                    onSheet = { vm.openSheet(it) },
+                                    onOpenUpdate = { vm.openSheet(AppSheet.Update) },
+                                    onOpenAbout = { vm.openSheet(AppSheet.About) },
+                                    updateAvailable = (s.updateState as? UpdateState.Available)
+                                        ?.let { stringResource(R.string.update_available_short, it.latestVersion) },
                                 )
                             }
                         }
@@ -249,12 +261,20 @@ private fun AppContent(launch: Launch, dark: Boolean, vm: AppViewModel, s: AppUi
                     onOpenSite = { vm.openSite() },
                 )
 
-                s.phase == AppPhase.Locked -> UnlockScreen(
-                    busy = s.busy,
-                    error = s.error,
-                    onUnlock = { vm.unlock() },
-                    onUsePassword = { vm.usePassword() },
-                )
+                s.phase == AppPhase.Locked -> {
+                    val unlocking = s.savedAccounts.firstOrNull { it.id == s.activeAccountId }
+                    UnlockScreen(
+                        busy = s.busy,
+                        error = s.error,
+                        onUnlock = { vm.unlock() },
+                        onUsePassword = { vm.usePassword() },
+                        accountTitle = unlocking?.label?.takeIf { it.isNotBlank() }
+                            ?: unlocking?.number
+                            ?: stringResource(if (s.busy) R.string.waiting_fingerprint else R.string.saved_sign_in),
+                        accountNumber = unlocking?.number,
+                        onChooseAnother = if (s.savedAccounts.size > 1) ({ vm.usePassword() }) else null,
+                    )
+                }
 
                 s.captcha != null -> VerificationScreen(
                     captcha = s.captcha?.bytes,
@@ -289,9 +309,47 @@ private fun AppContent(launch: Launch, dark: Boolean, vm: AppViewModel, s: AppUi
                     onOpenSite = { vm.openSite() },
                     onForgot = { vm.openForgot() },
                     onRegister = { vm.openRegister() },
+                    savedAccounts = s.savedAccounts,
+                    onSelectSavedAccount = { vm.unlockAccount(it) },
+                    onManageSaved = { vm.openSheet(AppSheet.SavedAccounts) },
+                    onOpenAbout = { vm.openSheet(AppSheet.About) },
+                    onOpenUpdate = { vm.openSheet(AppSheet.Update) },
                 )
             }
         }
+    }
+
+    // The sheets that belong to no single screen: the saved accounts are managed from the sign-in
+    // screen and from Settings alike, so one sheet serves both.
+    if (s.sheet == AppSheet.Update) {
+        UpdateSheet(
+            state = s.updateState,
+            onCheck = { vm.checkForUpdates() },
+            onDownload = { vm.downloadUpdate() },
+            onCancelDownload = { vm.cancelUpdateDownload() },
+            onInstall = { vm.installDownloadedUpdate() },
+            onOpenReleases = { vm.openReleases() },
+            onDismiss = { vm.closeSheet() },
+        )
+    }
+    if (s.sheet == AppSheet.About) {
+        AboutSheet(
+            onCheckUpdates = { vm.openSheet(AppSheet.Update) },
+            onOpenGitHub = { vm.openRepo() },
+            onDismiss = { vm.closeSheet() },
+        )
+    }
+    if (s.sheet == AppSheet.SavedAccounts) {
+        SavedAccountsSheet(
+            accounts = s.savedAccounts,
+            activeAccountId = s.activeAccountId,
+            onSwitch = { vm.unlockAccount(it) },
+            onRename = { id, label -> vm.renameSavedAccount(id, label) },
+            onRemove = { vm.removeSavedAccount(it) },
+            onAdd = { vm.closeSheet(); vm.usePassword() },
+            onClearAll = { vm.clearAllSaved() },
+            onDismiss = { vm.closeSheet() },
+        )
     }
 }
 

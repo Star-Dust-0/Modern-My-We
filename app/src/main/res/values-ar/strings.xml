@@ -90,7 +90,8 @@
     <string name="update_now">تحديث البيانات الآن</string>
     <string name="version">الإصدار</string>
     <string name="confirm_sign_out_title">تسجيل الخروج؟</string>
-    <string name="confirm_sign_out_body">الدخول المحفوظ وآخر بيانات على الموبايل هيتمسحوا.</string>
+    <string name="confirm_sign_out_body">آخر بيانات على الموبايل هيتمسح. الحسابات المحفوظة بتفضل، تقدر تختار واحد منهم المرة الجاية.</string>
+    <string name="sign_out_and_delete">تسجيل الخروج ومسح الحسابات المحفوظة</string>
     <string name="cancel">إلغاء</string>
     <string name="close">إغلاق</string>
     <string name="done">تم</string>
@@ -178,4 +179,58 @@
     <string name="recharge_summary_title">إجمالي الشحن</string>
     <string name="recent_transactions">آخر العمليات</string>
     <string name="open_site_directly">افتح my.te.eg مباشرة</string>
+
+    <!-- bill -->
+    <string name="bill_title">فاتورة مستحقة</string>
+    <string name="bill_due">مستحقة %1$s</string>
+    <string name="pay_on_site">ادفع على my.te.eg</string>
+    <string name="recharge_count">%1$d عمليات شحن</string>
+
+    <!-- saved accounts -->
+    <string name="saved_accounts_title">الحسابات المحفوظة</string>
+    <string name="saved_accounts_none">مفيش حسابات محفوظة</string>
+    <string name="saved_accounts_count">%1$d حساب محفوظ</string>
+    <string name="manage">إدارة</string>
+    <string name="or_sign_in_another">أو سجّل الدخول برقم آخر</string>
+    <string name="add_another_account">+ ضيف حساب تاني</string>
+    <string name="clear_all_saved">مسح كل الحسابات المحفوظة</string>
+    <string name="rename">تغيير الاسم</string>
+    <string name="rename_title">غيّر اسم الحساب</string>
+    <string name="rename_hint">اسم مختصر، زي إنترنت البيت</string>
+    <string name="delete">حذف</string>
+    <string name="delete_account_title">تحذف الحساب ده؟</string>
+    <string name="delete_account_body">دخوله المحفوظ وآخر بياناته هيتمسحوا من الموبايل.</string>
+    <string name="save">حفظ</string>
+    <string name="choose_another_account">اختار حساب تاني</string>
+    <string name="service_mobile">موبايل</string>
+    <string name="service_landline">أرضي</string>
+
+    <!-- updater and about -->
+    <string name="app_update">التحديثات</string>
+    <string name="app_update_subtitle">اتأكد من تحديثات التطبيق</string>
+    <string name="refresh_line_data">تحديث بيانات الخط</string>
+    <string name="update_available_short">v%1$s متاح</string>
+    <string name="update_checking">بيدور على تحديثات…</string>
+    <string name="update_up_to_date">عندك آخر إصدار</string>
+    <string name="update_current_version">الإصدار %1$s</string>
+    <string name="update_check_again">اتأكد تاني</string>
+    <string name="update_check">اتأكد من التحديثات</string>
+    <string name="update_version_pill">v%1$s ← v%2$s</string>
+    <string name="update_version_pill_single">v%1$s</string>
+    <string name="update_download_install">نزّل وثبّت</string>
+    <string name="update_open_github">افتح على GitHub</string>
+    <string name="update_downloading">بينزل… %1$d%%</string>
+    <string name="update_progress_sizes">%1$s / %2$s</string>
+    <string name="update_ready">التحديث جاهز للتركيب</string>
+    <string name="update_ready_body">أندرويد هيطلب منك تأكيد التركيب قبل ما أي حاجة تتغيّر.</string>
+    <string name="update_install">ثبّت التحديث</string>
+    <string name="update_try_again">حاول تاني</string>
+    <string name="update_error_no_release">الريبو لسه مفيش فيه إصدار فيه APK.</string>
+    <string name="update_error_network">مش قادر أوصل لـGitHub. اتأكد من الاتصال وحاول تاني.</string>
+    <string name="update_error_download">التحديث ماقدرش ينزل.</string>
+    <string name="update_error_install">مش قادر أفتح مثبّت التطبيقات.</string>
+    <string name="note_install_permission">اسمح بالتركيب من My WE، وبعدها دوس ثبّت التحديث تاني.</string>
+    <string name="about_title">حول التطبيق</string>
+    <string name="about_description">تطبيق غير رسمي مفتوح المصدر لمتابعة خطوط المصرية للاتصالات / WE. بيسجّل الدخول على my.te.eg نفسه ويقرأ بيانات الخط من غير ما يغيّر فيه، والباسورد المحفوظ بيفضل مشفّر على الموبايل.</string>
+    <string name="about_github">مستودع GitHub</string>
 </resources>

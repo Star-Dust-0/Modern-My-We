@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import com.stardust.modernmywe.R
 import com.stardust.modernmywe.data.AddOn
+import com.stardust.modernmywe.data.BillInfo
 import com.stardust.modernmywe.data.LineData
 import com.stardust.modernmywe.data.UnitTab
 
@@ -46,7 +48,7 @@ val CardGap = 12.dp
 fun InfoCard(title: String?, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val c = appColors()
     val shape = RoundedCornerShape(24.dp)
-    Column(modifier.fillMaxWidth().cardShadow(shape).background(c.card, shape).padding(20.dp)) {
+    Column(modifier.fillMaxWidth().surfaceCard(shape).padding(20.dp)) {
         if (title != null) {
             Body(title, 13f, c.sec, FontWeight.Medium)
             Spacer(Modifier.height(10.dp))
@@ -55,11 +57,23 @@ fun InfoCard(title: String?, modifier: Modifier = Modifier, content: @Composable
     }
 }
 
-/** A small pill: the plan name, a chip, a quiet label. */
+/**
+ * A small pill: the plan name, a chip, a quiet label. It is one line and it has a ceiling, so a long
+ * plan name ends in an ellipsis instead of pushing the title and the chevron beside it off the row.
+ */
 @Composable
-fun Pill(text: String, bg: androidx.compose.ui.graphics.Color, ink: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier) {
-    Box(modifier.clip(RoundedCornerShape(50)).background(bg).padding(horizontal = 12.dp, vertical = 5.dp)) {
-        Body(text, 12f, ink, FontWeight.SemiBold)
+fun Pill(
+    text: String,
+    bg: androidx.compose.ui.graphics.Color,
+    ink: androidx.compose.ui.graphics.Color,
+    modifier: Modifier = Modifier,
+    maxWidth: Dp = 160.dp,
+) {
+    Box(
+        modifier.widthIn(max = maxWidth).clip(RoundedCornerShape(50)).background(bg)
+            .padding(horizontal = 12.dp, vertical = 5.dp),
+    ) {
+        Body(text, 12f, ink, FontWeight.SemiBold, maxLines = 1)
     }
 }
 
@@ -85,7 +99,7 @@ fun addOnName(a: AddOn): String {
 fun AccountSummaryCard(d: LineData, onOpen: () -> Unit) {
     val c = appColors()
     val shape = RoundedCornerShape(24.dp)
-    Clickable(onClick = onOpen, modifier = Modifier.fillMaxWidth().clip(shape).background(c.card)) {
+    Clickable(onClick = onOpen, modifier = Modifier.fillMaxWidth().surfaceCard(shape).clip(shape)) {
         Row(
             Modifier.fillMaxWidth().padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -108,8 +122,10 @@ fun AccountSummaryCard(d: LineData, onOpen: () -> Unit) {
                 Body(d.number ?: "\u2014", 13f, c.sec)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Pill(planName(d), c.primarySoft, c.primarySoftInk)
-                Spacer(Modifier.width(4.dp))
+                if (d.plan != null) {
+                    Pill(planName(d), c.primarySoft, c.primarySoftInk)
+                    Spacer(Modifier.width(4.dp))
+                }
                 Icon(
                     painterResource(Oui.back),
                     contentDescription = null,
@@ -147,14 +163,35 @@ fun MainPackageCard(
     onSelectTab: (Int) -> Unit,
     onManagePlan: () -> Unit,
     onOtherSystems: () -> Unit,
+    refreshing: Boolean = false,
 ) {
     val c = appColors()
     val tab = d.units.getOrNull(tabIndex) ?: d.units.firstOrNull()
     val shape = RoundedCornerShape(24.dp)
-    Column(Modifier.fillMaxWidth().cardShadow(shape).background(c.card, shape).padding(20.dp)) {
+    Column(Modifier.fillMaxWidth().surfaceCard(shape).padding(20.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Body(stringResource(R.string.current_plan), 13f, c.sec)
-            Pill(planName(d), c.primarySoft, c.primarySoftInk)
+            Body(
+                stringResource(R.string.current_plan), 13f, c.sec, FontWeight.Medium,
+                Modifier.weight(1f, fill = false),
+            )
+            if (d.plan != null) {
+                Spacer(Modifier.width(8.dp))
+                Pill(planName(d), c.primarySoft, c.primarySoftInk)
+            }
+        }
+        // A refresh with nothing to show yet is a shape where the numbers will be, not the words
+        // "no usage": the line has usage, the app is still reading it.
+        if (refreshing && d.units.isEmpty()) {
+            Spacer(Modifier.height(16.dp))
+            Box(Modifier.width(180.dp).height(34.dp).shimmer(RoundedCornerShape(10.dp)))
+            Spacer(Modifier.height(12.dp))
+            Box(Modifier.fillMaxWidth().height(10.dp).shimmer(RoundedCornerShape(50)))
+            Spacer(Modifier.height(18.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.weight(1.2f).height(48.dp).shimmer(RoundedCornerShape(50)))
+                Box(Modifier.weight(1f).height(48.dp).shimmer(RoundedCornerShape(50)))
+            }
+            return@Column
         }
         if (d.units.size > 1) {
             Spacer(Modifier.height(12.dp))
@@ -199,11 +236,14 @@ fun MainPackageCard(
             if (days != null && days > 0 && tab.remain > 0.0) {
                 Spacer(Modifier.height(10.dp))
                 val perDay = tab.remain / days
-                Pill(
-                    stringResource(R.string.daily_allowance, fmtNum(perDay), unitWord(tab)),
-                    c.amberSoft,
-                    c.amber,
-                )
+                // The same health colours the bar uses: plenty left is quiet, running low warns,
+                // nearly gone is the error colour. It used to be amber whatever was left.
+                val (bg, ink) = when {
+                    remaining > 0.30f -> c.primarySoft to c.primarySoftInk
+                    remaining > 0.10f -> c.amberSoft to c.amber
+                    else -> c.errorBg to c.errorInk
+                }
+                Pill(stringResource(R.string.daily_allowance, fmtNum(perDay), unitWord(tab)), bg, ink)
             }
             Spacer(Modifier.height(14.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -317,7 +357,7 @@ fun BalanceCard(d: LineData, onRecharge: () -> Unit) {
     val c = appColors()
     val shape = RoundedCornerShape(24.dp)
     Row(
-        Modifier.fillMaxWidth().cardShadow(shape).background(c.card, shape).padding(20.dp),
+        Modifier.fillMaxWidth().surfaceCard(shape).padding(20.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -342,6 +382,39 @@ fun BalanceCard(d: LineData, onRecharge: () -> Unit) {
     }
 }
 
+/**
+ * The bill a postpaid, landline or OneLine account owes. The portal reports it and the app used to
+ * parse it and show it nowhere; the amount, the due date and the portal's own payment page are what
+ * the owner needs from it.
+ */
+@Composable
+fun BillCard(bill: BillInfo, onPay: () -> Unit) {
+    val c = appColors()
+    InfoCard(stringResource(R.string.bill_title)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.Bottom) {
+                Body(fmtMoney(bill.amountDueEgp), 30f, c.ink, FontWeight.ExtraBold)
+                Spacer(Modifier.width(6.dp))
+                Body(
+                    stringResource(R.string.currency_egp), 14f, c.sec, FontWeight.Normal,
+                    Modifier.padding(bottom = 4.dp),
+                )
+            }
+            bill.status?.let { Pill(it, c.amberSoft, c.amber) }
+        }
+        bill.dueDateMillis?.let {
+            Spacer(Modifier.height(6.dp))
+            Body(stringResource(R.string.bill_due, fmtDayYear(it)), 12f, c.sec)
+        }
+        Spacer(Modifier.height(14.dp))
+        PillButton(
+            text = stringResource(R.string.pay_on_site),
+            onClick = onPay,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
 /** Three equal cards: extra packages, the recharge log, and the branch locator. */
 @Composable
 fun QuickServices(onExtra: () -> Unit, onLog: () -> Unit, onBranch: () -> Unit) {
@@ -361,7 +434,7 @@ fun QuickServices(onExtra: () -> Unit, onLog: () -> Unit, onBranch: () -> Unit) 
 private fun ServiceTile(text: String, glyph: Int, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val c = appColors()
     val shape = RoundedCornerShape(22.dp)
-    Clickable(onClick = onClick, modifier = modifier.clip(shape).background(c.card)) {
+    Clickable(onClick = onClick, modifier = modifier.surfaceCard(shape).clip(shape)) {
         Column(
             Modifier.fillMaxWidth().padding(vertical = 18.dp, horizontal = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -465,7 +538,7 @@ fun GroupedMenuCard(title: String, rows: List<MenuRow>) {
     val shape = RoundedCornerShape(24.dp)
     Column(Modifier.fillMaxWidth()) {
         Body(title, 13f, c.sec, FontWeight.Medium, Modifier.padding(start = 6.dp, bottom = 8.dp))
-        Column(Modifier.fillMaxWidth().clip(shape).background(c.card)) {
+        Column(Modifier.fillMaxWidth().surfaceCard(shape)) {
             rows.forEachIndexed { i, row ->
                 if (i > 0) Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(1.dp).background(c.divider))
                 Clickable(onClick = row.onClick, modifier = Modifier.fillMaxWidth()) {

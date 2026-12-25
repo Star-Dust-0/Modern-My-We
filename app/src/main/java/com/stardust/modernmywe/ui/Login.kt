@@ -78,6 +78,7 @@ import com.stardust.modernmywe.R
 import com.stardust.modernmywe.portal.LineKind
 import com.stardust.modernmywe.portal.ServiceNumbers
 import com.stardust.modernmywe.portal.WorkStage
+import com.stardust.modernmywe.security.SavedAccountMeta
 
 /**
  * The app's own sign-in, laid out to the approved WE design: the brand row, one hero title, the
@@ -104,12 +105,19 @@ fun LoginScreen(
     onOpenSite: () -> Unit,
     onForgot: () -> Unit = onOpenSite,
     onRegister: () -> Unit = onOpenSite,
+    savedAccounts: List<SavedAccountMeta> = emptyList(),
+    onSelectSavedAccount: (String) -> Unit = {},
+    onManageSaved: () -> Unit = {},
+    onOpenAbout: () -> Unit = {},
+    onOpenUpdate: () -> Unit = {},
 ) {
     val c = appColors()
     val errorMessage = errorText(error)
     val passwordFocus = remember { FocusRequester() }
     var passwordVisible by remember { mutableStateOf(false) }
     var sheetOpen by remember { mutableStateOf(false) }
+    var optionsOpen by remember { mutableStateOf(false) }
+    val moreLabel = stringResource(R.string.more_options)
     // What the number can tell before anything is sent: a mobile has no service type at all, a
     // landline is asked for one, and a number that is still too short is asked for nothing.
     val kind = remember(number) { ServiceNumbers.kind(number) }
@@ -125,12 +133,53 @@ fun LoginScreen(
             .padding(horizontal = 22.dp),
     ) {
         Spacer(Modifier.height(18.dp))
-        BrandRow()
+        BrandRow(
+            trailing = {
+                Box {
+                    Clickable(
+                        onClick = { optionsOpen = true },
+                        modifier = Modifier.size(44.dp).clip(CircleShape).background(c.card)
+                            .semantics { contentDescription = moreLabel },
+                    ) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Icon(
+                                painterResource(Oui.more),
+                                contentDescription = null,
+                                tint = c.ink,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+                    // The same panel the home screen uses, so the two menus are one object.
+                    OneUiPopupMenu(
+                        expanded = optionsOpen,
+                        onDismiss = { optionsOpen = false },
+                        offsetY = 44.dp,
+                        items = listOf(
+                            PopupMenuItem(stringResource(R.string.about_title), Oui.info) { onOpenAbout() },
+                            PopupMenuItem(stringResource(R.string.app_update), Oui.refresh) { onOpenUpdate() },
+                        ),
+                    )
+                }
+            },
+        )
 
         Spacer(Modifier.height(28.dp))
         Body(stringResource(R.string.login_title), 32f, c.ink, FontWeight.ExtraBold)
         Spacer(Modifier.height(6.dp))
         Body(stringResource(R.string.login_subtitle), 14f, c.sec)
+
+        // The lines saved behind the fingerprint come first: opening one is a single tap.
+        if (savedAccounts.isNotEmpty()) {
+            Spacer(Modifier.height(22.dp))
+            SavedAccountsCard(
+                accounts = savedAccounts,
+                onSelect = onSelectSavedAccount,
+                onManage = onManageSaved,
+            )
+            Spacer(Modifier.height(20.dp))
+            OrDivider()
+        }
 
         // One column, one order: the number, then the service type the portal asks of a landline,
         // then the password. The gaps are the same on every path, so the form does not jump when
@@ -354,9 +403,9 @@ fun OpeningScreen(stage: WorkStage, number: String, onCancel: () -> Unit, onOpen
     }
 }
 
-/** The WE mark and the two lines beside it. */
+/** The WE mark and the two lines beside it, with an optional action at the row's end. */
 @Composable
-private fun BrandRow() {
+private fun BrandRow(trailing: (@Composable () -> Unit)? = null) {
     val c = appColors()
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         // WE's own mark, taken as the file their site serves (their 168 px icon), not redrawn here.
@@ -366,11 +415,12 @@ private fun BrandRow() {
             modifier = Modifier.size(56.dp).clip(CircleShape),
         )
         Spacer(Modifier.width(12.dp))
-        Column {
+        Column(Modifier.weight(1f)) {
             Body(stringResource(R.string.app_name), 18f, c.ink, FontWeight.Bold)
             Spacer(Modifier.height(2.dp))
             Body(stringResource(R.string.brand_subtitle), 13f, c.sec)
         }
+        trailing?.invoke()
     }
 }
 
@@ -777,7 +827,15 @@ private fun CodeField(
 }
 
 @Composable
-fun UnlockScreen(busy: Boolean, error: AppError?, onUnlock: () -> Unit, onUsePassword: () -> Unit) {
+fun UnlockScreen(
+    busy: Boolean,
+    error: AppError?,
+    onUnlock: () -> Unit,
+    onUsePassword: () -> Unit,
+    accountTitle: String? = null,
+    accountNumber: String? = null,
+    onChooseAnother: (() -> Unit)? = null,
+) {
     val c = appColors()
     val errorMessage = errorText(error)
     Column(
@@ -811,11 +869,11 @@ fun UnlockScreen(busy: Boolean, error: AppError?, onUnlock: () -> Unit, onUsePas
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Body(
-                    stringResource(if (busy) R.string.waiting_fingerprint else R.string.saved_sign_in),
+                    accountTitle ?: stringResource(if (busy) R.string.waiting_fingerprint else R.string.saved_sign_in),
                     15f, c.ink, FontWeight.SemiBold,
                 )
                 Spacer(Modifier.height(3.dp))
-                Body(stringResource(R.string.tap_unlock), 12f, c.sec)
+                Body(accountNumber ?: stringResource(R.string.tap_unlock), 12f, c.sec)
             }
         }
         if (errorMessage != null) {
@@ -838,6 +896,13 @@ fun UnlockScreen(busy: Boolean, error: AppError?, onUnlock: () -> Unit, onUsePas
         Clickable(onClick = onUsePassword, role = Role.Button, modifier = Modifier.fillMaxWidth()) {
             Box(Modifier.fillMaxWidth().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
                 Body(stringResource(R.string.sign_in_with_password), 13f, c.sec, FontWeight.Medium)
+            }
+        }
+        onChooseAnother?.let { choose ->
+            Clickable(onClick = choose, role = Role.Button, modifier = Modifier.fillMaxWidth()) {
+                Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                    Body(stringResource(R.string.choose_another_account), 13f, c.primary, FontWeight.SemiBold)
+                }
             }
         }
         Spacer(Modifier.height(40.dp))
@@ -948,3 +1013,109 @@ private fun serviceIcon(label: String): Int {
 
 /** How long an opening may take before the app offers to open the portal itself. */
 private const val SLOW_OPENING_MS = 15_000L
+
+/**
+ * The saved lines, at the top of the sign-in screen: a nickname or the number, what kind of line it
+ * is, and a fingerprint glyph that says what a tap will ask for. Nothing here is a secret, which is
+ * why the list can be drawn before the phone has been unlocked.
+ */
+@Composable
+private fun SavedAccountsCard(
+    accounts: List<SavedAccountMeta>,
+    onSelect: (String) -> Unit,
+    onManage: () -> Unit,
+) {
+    val c = appColors()
+    val shape = RoundedCornerShape(24.dp)
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Body(stringResource(R.string.saved_accounts_title), 13f, c.sec, FontWeight.Medium, Modifier.weight(1f))
+            Clickable(onClick = onManage, role = Role.Button) {
+                Box(Modifier.padding(horizontal = 4.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
+                    Body(stringResource(R.string.manage), 13f, c.primary, FontWeight.SemiBold)
+                }
+            }
+        }
+        Column(Modifier.fillMaxWidth().surfaceCard(shape).clip(shape)) {
+            accounts.forEachIndexed { i, a ->
+                if (i > 0) {
+                    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(1.dp).background(c.divider))
+                }
+                Clickable(onClick = { onSelect(a.id) }, modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(c.primarySoft),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                painterResource(savedAccountGlyph(a)),
+                                contentDescription = null,
+                                tint = c.primarySoftInk,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Body(
+                                a.label?.takeIf { it.isNotBlank() } ?: a.number,
+                                15f, c.ink, FontWeight.SemiBold, maxLines = 1,
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Body(savedAccountSubtitle(a), 12f, c.sec, maxLines = 1)
+                        }
+                        Icon(
+                            painterResource(Oui.lock),
+                            contentDescription = null,
+                            tint = c.primary,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Icon(
+                            painterResource(Oui.back),
+                            contentDescription = null,
+                            tint = c.ter,
+                            modifier = Modifier.size(16.dp).forwardChevron(),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The line between the saved lines and the form: "or sign in with another number". */
+@Composable
+private fun OrDivider() {
+    val c = appColors()
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f).height(1.dp).background(c.divider))
+        Body(
+            stringResource(R.string.or_sign_in_another), 12f, c.ter, FontWeight.Medium,
+            Modifier.padding(horizontal = 12.dp), maxLines = 1,
+        )
+        Box(Modifier.weight(1f).height(1.dp).background(c.divider))
+    }
+}
+
+/** The glyph for one saved line: a phone for a mobile, a device or Wi-Fi for anything else. */
+private fun savedAccountGlyph(a: SavedAccountMeta): Int = when {
+    a.serviceType?.contains("internet", ignoreCase = true) == true -> Oui.wifi
+    ServiceNumbers.kind(a.number) == LineKind.Mobile -> Oui.phone
+    else -> Oui.device
+}
+
+/** The number and the kind of service, without repeating the nickname the title already shows. */
+@Composable
+private fun savedAccountSubtitle(a: SavedAccountMeta): String {
+    val kind = a.serviceType?.takeIf { it.isNotBlank() }
+        ?: stringResource(
+            if (ServiceNumbers.kind(a.number) == LineKind.Mobile) R.string.service_mobile else R.string.service_landline,
+        )
+    return if (a.label?.isNotBlank() == true) a.number + "  \u00B7  " + kind else kind
+}

@@ -1,7 +1,15 @@
 package com.stardust.modernmywe.ui
 
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.tween
@@ -12,8 +20,15 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material.Icon
 import androidx.compose.material.ripple.rememberRipple
@@ -21,7 +36,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
@@ -33,11 +50,15 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 
 /**
  * The approved renders are 1080 x 2400 px at density 3.0. Icons and rings are still drawn in
@@ -148,4 +169,112 @@ fun NavGlyph(index: Int, color: Color, modifier: Modifier = Modifier) {
         else -> Oui.contact
     }
     Icon(painterResource(res), contentDescription = null, tint = color, modifier = modifier.size(24.dp))
+}
+
+/**
+ * One surface for every card in the app: rounded, with the shadow the light theme needs to lift a
+ * white card off a near-white background, and the hairline the dark theme needs to separate a
+ * #161618 card from a #000000 screen. One rule, so no card drifts from the others.
+ */
+@Composable
+fun Modifier.surfaceCard(shape: Shape = RoundedCornerShape(24.dp)): Modifier {
+    val c = appColors()
+    return if (LocalDarkTheme.current) {
+        this.background(c.card, shape).border(0.8.dp, c.fieldBorder.copy(alpha = 0.65f), shape)
+    } else {
+        this.shadow(
+            elevation = 8.dp,
+            shape = shape,
+            clip = false,
+            ambientColor = Color(0x181B1028),
+            spotColor = Color(0x181B1028),
+        ).background(c.card, shape)
+    }
+}
+
+/** One row of a [OneUiPopupMenu]: a glyph, a label, and what pressing it does. */
+data class PopupMenuItem(
+    val label: String,
+    @DrawableRes val glyph: Int,
+    val danger: Boolean = false,
+    /** A hairline above this row, for the actions that are not like the ones before them. */
+    val dividerBefore: Boolean = false,
+    val onClick: () -> Unit,
+)
+
+/**
+ * The app's own overflow menu: a floating rounded panel in the One UI shape, not Material's stock
+ * dropdown. Home and the sign-in screen both use this one, so the two menus are the same object.
+ *
+ * It is placed by the layout it is declared in: put it inside the same box as the button that opens
+ * it and it hangs off that button's corner, growing from that corner as it appears.
+ */
+@Composable
+fun OneUiPopupMenu(
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    items: List<PopupMenuItem>,
+    modifier: Modifier = Modifier,
+    /** How far below the anchor's top edge the panel starts: the anchor's own height, usually. */
+    offsetY: androidx.compose.ui.unit.Dp = 0.dp,
+) {
+    if (!expanded) return
+    val c = appColors()
+    val dark = LocalDarkTheme.current
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val origin = TransformOrigin(if (rtl) 0f else 1f, 0f)
+    val shape = RoundedCornerShape(22.dp)
+    val drop = with(androidx.compose.ui.platform.LocalDensity.current) { offsetY.roundToPx() }
+    Popup(
+        alignment = Alignment.TopEnd,
+        offset = IntOffset(0, drop),
+        onDismissRequest = onDismiss,
+        properties = PopupProperties(focusable = true),
+    ) {
+        AnimatedVisibility(
+            visible = true,
+            enter = fadeIn(tween(120)) + scaleIn(initialScale = 0.92f, transformOrigin = origin),
+            exit = fadeOut(tween(80)) + scaleOut(targetScale = 0.96f, transformOrigin = origin),
+        ) {
+            Column(
+                modifier
+                    .width(228.dp)
+                    .shadow(
+                        elevation = 12.dp,
+                        shape = shape,
+                        clip = false,
+                        ambientColor = Color(0x33000000),
+                        spotColor = Color(0x33000000),
+                    )
+                    .clip(shape)
+                    .background(c.surfaceElevated, shape)
+                    .border(1.dp, if (dark) c.fieldBorder else c.divider, shape)
+                    .padding(vertical = 8.dp),
+            ) {
+                items.forEach { item ->
+                    if (item.dividerBefore) {
+                        Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(1.dp).background(c.divider))
+                    }
+                    Clickable(
+                        onClick = { onDismiss(); item.onClick() },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                painterResource(item.glyph),
+                                contentDescription = null,
+                                tint = if (item.danger) c.red else c.sec,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Body(item.label, 14.5f, if (item.danger) c.red else c.ink, FontWeight.Medium)
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

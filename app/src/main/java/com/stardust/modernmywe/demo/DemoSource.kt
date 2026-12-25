@@ -1,12 +1,14 @@
 package com.stardust.modernmywe.demo
 
 import com.stardust.modernmywe.data.LineData
+import com.stardust.modernmywe.security.SavedAccountMeta
 
 /** Sample data for the debug screenshots. A release build carries no implementation of this. */
 interface DemoSource {
     fun line(): LineData
     fun captcha(): ByteArray
     fun serviceTypes(): List<String>
+    fun savedAccounts(): List<SavedAccountMeta>
 }
 
 /**
@@ -30,4 +32,7 @@ object Demos {
     fun captcha(): ByteArray? = impl?.captcha()
 
     fun serviceTypes(): List<String> = impl?.serviceTypes() ?: emptyList()
+
+    /** The sample saved lines, so the accounts list can be captured without a real vault. */
+    fun savedAccounts(): List<SavedAccountMeta> = impl?.savedAccounts() ?: emptyList()
 }

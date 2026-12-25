@@ -1,8 +1,10 @@
 package com.stardust.modernmywe.portal
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** The accounts that do not look like the mobile the parser was first written for. */
@@ -79,5 +81,24 @@ class PortalParserAccountsTest {
     fun anEmptyAccountIsStillNothing() {
         assertNull(PortalParser.parse(emptyList()))
         assertNull(PortalParser.parse(listOf(captured("queryBalance", "{\"header\":{\"retCode\":\"0\"}}"))))
+    }
+
+    @Test
+    fun aRefusedAnswerIsNeverData() {
+        val balance =
+            "{\"header\":{\"retCode\":\"0\"},\"body\":{\"balanceInfo\":[{\"totalAmount\":500000}],\"servNumber\":\"0223456789\"}}"
+        val refused =
+            "{\"header\":{\"retCode\":\"9999\"},\"body\":{\"balanceInfo\":[{\"totalAmount\":500000}]}}"
+        // The answer the portal sends before a sign-in is taken: it is on the right path and looks
+        // like the dashboard's, but the portal did not accept it.
+        assertFalse(PortalParser.hasData(listOf(captured("queryBalance", balance, status = 401))))
+        assertFalse(PortalParser.hasData(listOf(captured("queryBalance", balance, status = 500))))
+        assertFalse(PortalParser.hasData(listOf(captured("queryBalance", refused))))
+        // A header with no body is an acceptance with nothing in it, not data.
+        assertFalse(PortalParser.hasData(listOf(captured("queryBalance", "{\"header\":{\"retCode\":\"0\"}}"))))
+        assertFalse(PortalParser.hasData(emptyList()))
+        // And the same answer the portal accepted is data.
+        assertTrue(PortalParser.hasData(listOf(captured("queryBalance", balance))))
+        assertTrue(PortalParser.hasData(listOf(captured("queryBalance", balance, status = 200))))
     }
 }

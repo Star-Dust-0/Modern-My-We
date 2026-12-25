@@ -40,6 +40,7 @@ fun UsageScreen(
     onRefresh: () -> Unit = {},
     onManagePlan: () -> Unit = {},
     onBrowseAddOns: () -> Unit = {},
+    onPay: () -> Unit = {},
 ) {
     val c = appColors()
     val pull = rememberPullRefreshState(refreshing = refreshing, onRefresh = onRefresh)
@@ -67,6 +68,11 @@ fun UsageScreen(
                 if (d.addOns.isNotEmpty()) {
                     Spacer(Modifier.height(CardGap))
                     AddOnsCard(d.addOns)
+                }
+                // A bill belongs to this screen too: it is part of what the line is using.
+                d.bill?.let { bill ->
+                    Spacer(Modifier.height(CardGap))
+                    BillCard(bill, onPay = onPay)
                 }
                 Spacer(Modifier.height(18.dp))
                 PillButton(

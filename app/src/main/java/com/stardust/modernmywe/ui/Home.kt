@@ -17,8 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.DropdownMenu
-import androidx.compose.material.DropdownMenuItem
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.Icon
 import androidx.compose.material.pullrefresh.PullRefreshIndicator
@@ -77,6 +75,7 @@ fun HomeScreen(
     onOtherSystems: () -> Unit = {},
     onExtraPackages: () -> Unit = {},
     onRechargeLog: () -> Unit = {},
+    onRechargeSite: () -> Unit = {},
     onBranch: () -> Unit = {},
     onSwitchLine: () -> Unit = {},
 ) {
@@ -115,9 +114,16 @@ fun HomeScreen(
                     onSelectTab = { unitTab = it },
                     onManagePlan = onManagePlan,
                     onOtherSystems = onOtherSystems,
+                    refreshing = refreshing,
                 )
+                // A postpaid, landline or OneLine account owes a bill; a prepaid one never sends one,
+                // so the card is simply not there for it.
+                d.bill?.let { bill ->
+                    Spacer(Modifier.height(CardGap))
+                    BillCard(bill, onPay = onRechargeSite)
+                }
                 Spacer(Modifier.height(CardGap))
-                BalanceCard(d) { onRechargeLog() }
+                BalanceCard(d, onRecharge = onRechargeSite)
                 Spacer(Modifier.height(22.dp))
                 QuickServices(onExtra = onExtraPackages, onLog = onRechargeLog, onBranch = onBranch)
                 // Room for the floating bar so the last card can always scroll clear of it.
@@ -177,20 +183,22 @@ private fun HomeHeader(
                     )
                 }
             }
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                MenuItem(stringResource(R.string.refresh_now)) { menu = false; onRefresh() }
-                MenuItem(stringResource(R.string.theme_toggle)) { menu = false; onTheme() }
-                MenuItem(stringResource(R.string.open_site)) { menu = false; onOpenSite() }
-                MenuItem(stringResource(R.string.sign_out), danger = true) { menu = false; onSignOut() }
-            }
+            OneUiPopupMenu(
+                expanded = menu,
+                onDismiss = { menu = false },
+                offsetY = 44.dp,
+                items = listOf(
+                    PopupMenuItem(stringResource(R.string.refresh_now), Oui.refresh) { onRefresh() },
+                    PopupMenuItem(stringResource(R.string.theme_toggle), Oui.settings) { onTheme() },
+                    PopupMenuItem(stringResource(R.string.open_site), Oui.device) { onOpenSite() },
+                    PopupMenuItem(
+                        label = stringResource(R.string.sign_out),
+                        glyph = Oui.close,
+                        danger = true,
+                        dividerBefore = true,
+                    ) { onSignOut() },
+                ),
+            )
         }
-    }
-}
-
-@Composable
-private fun MenuItem(text: String, danger: Boolean = false, onClick: () -> Unit) {
-    val c = appColors()
-    DropdownMenuItem(onClick = onClick) {
-        Body(text, 14f, if (danger) c.red else c.ink, FontWeight.Medium)
     }
 }

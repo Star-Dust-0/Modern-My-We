@@ -2,11 +2,17 @@ package com.stardust.modernmywe.ui
 
 import android.content.Context
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.MaterialTheme
+import androidx.compose.material.Shapes
+import androidx.compose.material.darkColors
+import androidx.compose.material.lightColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 
 /**
  * The app's own colour set, in WE's purple. Every screen reads it from [LocalColors], so light and
@@ -98,7 +104,9 @@ val DarkColors = AppColors(
     amberSoft = Color(0xFF3A2A0A),
     navBg = Color(0xFF141417),
     navBorder = Color(0xFF2A2A30),
-    surfaceElevated = Color(0xFF161618),
+    // A real step above the card, so a popup or a sheet reads as floating over the screen instead
+    // of blending into the card it covers.
+    surfaceElevated = Color(0xFF1F1F25),
     surfaceVariant = Color(0xFF222226),
     primaryContainerText = Color(0xFFD799EC),
     pillBorder = Color(0xFF2E2E34),
@@ -106,13 +114,65 @@ val DarkColors = AppColors(
 
 val LocalColors = staticCompositionLocalOf { LightColors }
 
+/** Whether the palette in use is the dark one, for the few surfaces that differ by more than colour. */
+val LocalDarkTheme = staticCompositionLocalOf { false }
+
 /** The current colours, following the app's own theme setting. */
 @Composable
 fun appColors(): AppColors = LocalColors.current
 
+/** The corner radii the app uses, so a Material surface and a hand-built card share them. */
+private val AppShapes = Shapes(
+    small = RoundedCornerShape(16.dp),
+    medium = RoundedCornerShape(22.dp),
+    large = RoundedCornerShape(28.dp),
+)
+
+/**
+ * The app's theme: its own colours, and Material's on top of them.
+ *
+ * Material has to be told as well. Without it every Material component - a dialog, a dropdown, a
+ * ripple - drew its own default light surface, which is white text on white in the dark theme and
+ * unreadable ink on white in the light one. The colours below are the same [AppColors] values the
+ * app draws with, so the two never disagree.
+ */
 @Composable
 fun WeTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalColors provides if (dark) DarkColors else LightColors) { content() }
+    val c = if (dark) DarkColors else LightColors
+    val material = if (dark) {
+        darkColors(
+            primary = c.primary,
+            primaryVariant = c.primaryPressed,
+            secondary = c.primary,
+            secondaryVariant = c.primaryPressed,
+            background = c.bg,
+            surface = c.surfaceElevated,
+            error = c.red,
+            onPrimary = c.onPrimary,
+            onSecondary = c.onPrimary,
+            onBackground = c.ink,
+            onSurface = c.ink,
+            onError = c.onPrimary,
+        )
+    } else {
+        lightColors(
+            primary = c.primary,
+            primaryVariant = c.primaryPressed,
+            secondary = c.primary,
+            secondaryVariant = c.primaryPressed,
+            background = c.bg,
+            surface = c.surfaceElevated,
+            error = c.red,
+            onPrimary = c.onPrimary,
+            onSecondary = c.onPrimary,
+            onBackground = c.ink,
+            onSurface = c.ink,
+            onError = c.onPrimary,
+        )
+    }
+    CompositionLocalProvider(LocalColors provides c, LocalDarkTheme provides dark) {
+        MaterialTheme(colors = material, shapes = AppShapes) { content() }
+    }
 }
 
 /** The three choices the app offers for its appearance. */

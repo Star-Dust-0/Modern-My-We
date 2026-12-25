@@ -46,6 +46,12 @@ shot_verification() {
 
 # Light theme
 shot login --ez demo true --es screen login
+# The saved lines on the sign-in screen, and the sheets the app opens over its own screens
+shot login_saved --ez demo true --es screen login_saved
+shot saved_sheet --ez demo true --es screen saved_sheet
+shot update --ez demo true --es screen update
+shot about --ez demo true --es screen about
+shot signout_sheet --ez demo true --es screen signout_sheet
 # A mobile's form, a landline's form with the page's own service types, and a sign-in in flight
 shot login_landline --ez demo true --es screen login_landline
 shot login_busy --ez demo true --es screen login_busy
@@ -67,6 +73,10 @@ shot home_dark --ez demo true --es screen home
 shot usage_dark --ez demo true --es screen usage
 shot recharges_dark --ez demo true --es screen recharges
 shot account_dark --ez demo true --es screen account
+shot login_saved_dark --ez demo true --es screen login_saved
+shot saved_sheet_dark --ez demo true --es screen saved_sheet
+shot update_dark --ez demo true --es screen update
+shot about_dark --ez demo true --es screen about
 
 # Arabic, right to left
 adb shell cmd locale set-app-locales com.stardust.modernmywe --locales ar-EG --user 0 || true
@@ -77,6 +87,18 @@ shot home_ar --ez demo true --es screen home
 shot usage_ar --ez demo true --es screen usage
 shot recharges_ar --ez demo true --es screen recharges
 shot account_ar --ez demo true --es screen account
+shot login_saved_ar --ez demo true --es screen login_saved
+shot saved_sheet_ar --ez demo true --es screen saved_sheet
+shot update_ar --ez demo true --es screen update
+shot about_ar --ez demo true --es screen about
+
+# The home overflow menu, opened with one tap on the header's own button
+adb shell am force-stop com.stardust.modernmywe
+adb shell am start -n com.stardust.modernmywe/.MainActivity --ez demo true --es screen home
+sleep 7
+adb shell input tap 948 210
+sleep 3
+adb exec-out screencap -p > shots/home_menu.png
 
 # The service-type sheet, opened from the sign-in screen
 adb shell am force-stop com.stardust.modernmywe

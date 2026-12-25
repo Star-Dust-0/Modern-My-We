@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -48,7 +49,21 @@ fun RechargesScreen(
             Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
             ) {
-                if (d.recharges.isEmpty()) {
+                if (d.recharges.isEmpty() && refreshing) {
+                    // The log is on its way: a shape where it will be, not "no recharge on this line".
+                    InfoCard(null) {
+                        Box(Modifier.width(160.dp).height(30.dp).shimmer(RoundedCornerShape(10.dp)))
+                        Spacer(Modifier.height(12.dp))
+                        Box(Modifier.fillMaxWidth().height(10.dp).shimmer(RoundedCornerShape(50)))
+                    }
+                    Spacer(Modifier.height(CardGap))
+                    InfoCard(null) {
+                        repeat(3) { i ->
+                            if (i > 0) Spacer(Modifier.height(14.dp))
+                            Box(Modifier.fillMaxWidth().height(14.dp).shimmer(RoundedCornerShape(8.dp)))
+                        }
+                    }
+                } else if (d.recharges.isEmpty()) {
                     InfoCard(null) { Body(stringResource(R.string.no_recharges), 13f, c.sec) }
                 } else {
                     val total = d.recharges.sumOf { it.amountEgp }
@@ -63,7 +78,9 @@ fun RechargesScreen(
                         }
                         Spacer(Modifier.height(4.dp))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Body(stringResource(R.string.total_recharged, fmtMoney(total), d.recharges.size), 12f, c.ter)
+                            // The hero figure above is already the total: repeating it as a sentence
+                            // said nothing. How many recharges it is made of is the new fact.
+                            Body(stringResource(R.string.recharge_count, d.recharges.size), 12f, c.ter)
                             d.recharges.firstOrNull()?.let {
                                 Body(fmtDayYear(it.atMillis), 12f, c.ter)
                             }

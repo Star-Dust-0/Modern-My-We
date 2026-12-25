@@ -38,6 +38,7 @@ fun noteText(n: AppNote): String = when (n) {
     AppNote.SignedOut -> stringResource(R.string.signed_out)
     AppNote.SwitchLine -> stringResource(R.string.switch_line_note)
     AppNote.PortalChanged -> stringResource(R.string.err_portal_changed)
+    AppNote.InstallPermission -> stringResource(R.string.note_install_permission)
 }
 
 /** What the sign-in is doing, in the phone's language. */

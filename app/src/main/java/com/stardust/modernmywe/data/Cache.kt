@@ -52,6 +52,12 @@ object LineCache {
         prefs(context).edit().clear().apply()
     }
 
+    /** Drops one line's cached data, when that line is removed from the saved accounts. */
+    fun remove(context: Context, number: String) {
+        val key = keyFor(number) ?: return
+        prefs(context).edit().remove(key).apply()
+    }
+
     /** The line asked for, the last one used, or the one line an older build cached. */
     internal fun pick(raw: Map<String, String?>, number: String? = null): CachedLine? {
         val wanted = keyFor(number) ?: keyFor(raw[KEY_ACTIVE])

@@ -115,13 +115,11 @@ fun Modifier.mirrorInRtl(): Modifier {
 
 /**
  * A forward chevron: the same glyph the One UI back arrow uses, turned to point the way the reader
- * goes. The layout direction already flips the drawing, so the rotation is only needed in LTR.
+ * goes. The glyph is auto-mirrored, so it already points right in Arabic and left in English; half
+ * a turn makes it point forward in both.
  */
 @Composable
-fun Modifier.forwardChevron(): Modifier {
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    return this.rotate(if (rtl) 0f else 180f)
-}
+fun Modifier.forwardChevron(): Modifier = this.rotate(180f)
 
 /**
  * A quiet placeholder that breathes while a screen waits for its data, so a slow refresh shows a

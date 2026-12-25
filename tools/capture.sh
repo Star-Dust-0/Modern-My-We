@@ -60,6 +60,33 @@ shot home --ez demo true --es screen home
 shot usage --ez demo true --es screen usage
 shot recharges --ez demo true --es screen recharges
 shot account --ez demo true --es screen account
+
+# The app's own overflow panel, opened with one tap on the button that opens it. These run here,
+# in the light left-to-right pass, because the tap is on a button whose side flips in Arabic.
+adb shell am force-stop com.stardust.modernmywe
+adb shell am start -n com.stardust.modernmywe/.MainActivity --ez demo true --es screen login
+sleep 7
+adb shell input tap 948 210
+sleep 3
+adb exec-out screencap -p > shots/login_menu.png
+adb shell input keyevent 4
+sleep 1
+
+adb shell am force-stop com.stardust.modernmywe
+adb shell am start -n com.stardust.modernmywe/.MainActivity --ez demo true --es screen home
+sleep 7
+adb shell input tap 948 210
+sleep 3
+adb exec-out screencap -p > shots/home_menu.png
+
+# The rest of the More screen, where the update and about rows are
+adb shell am force-stop com.stardust.modernmywe
+adb shell am start -n com.stardust.modernmywe/.MainActivity --ez demo true --es screen account
+sleep 7
+adb shell input swipe 540 1800 540 700 300
+sleep 2
+adb exec-out screencap -p > shots/account_more.png
+
 # If the app ever fails to come up, the crash trace is what says why
 adb shell logcat -d -b crash > shots/crash.txt || true
 adb shell dumpsys activity activities | grep -E 'mResumedActivity' | head -3 > shots/resumed.txt || true
@@ -91,32 +118,6 @@ shot login_saved_ar --ez demo true --es screen login_saved
 shot saved_sheet_ar --ez demo true --es screen saved_sheet
 shot update_ar --ez demo true --es screen update
 shot about_ar --ez demo true --es screen about
-
-# The sign-in screen's own options panel, opened with one tap on its button
-adb shell am force-stop com.stardust.modernmywe
-adb shell am start -n com.stardust.modernmywe/.MainActivity --ez demo true --es screen login
-sleep 7
-adb shell input tap 948 210
-sleep 3
-adb exec-out screencap -p > shots/login_menu.png
-adb shell input keyevent 4
-sleep 1
-
-# The rest of the More screen, where the update and about rows are
-adb shell am force-stop com.stardust.modernmywe
-adb shell am start -n com.stardust.modernmywe/.MainActivity --ez demo true --es screen account
-sleep 7
-adb shell input swipe 540 1800 540 700 300
-sleep 2
-adb exec-out screencap -p > shots/account_more.png
-
-# The home overflow menu, opened with one tap on the header's own button
-adb shell am force-stop com.stardust.modernmywe
-adb shell am start -n com.stardust.modernmywe/.MainActivity --ez demo true --es screen home
-sleep 7
-adb shell input tap 948 210
-sleep 3
-adb exec-out screencap -p > shots/home_menu.png
 
 # The service-type sheet, opened from the sign-in screen
 adb shell am force-stop com.stardust.modernmywe

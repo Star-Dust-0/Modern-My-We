@@ -247,4 +247,21 @@
     <string name="about_title">About</string>
     <string name="about_description">Unofficial open-source dashboard for Telecom Egypt / WE lines. It signs in on my.te.eg itself and reads the line without changing anything, and the saved password stays encrypted on this phone.</string>
     <string name="about_github">GitHub repository</string>
+
+    <!-- dashboard insights -->
+    <string name="stat_used">Used</string>
+    <string name="stat_total">Total</string>
+    <string name="stat_daily_budget">Daily pace</string>
+    <string name="stat_remaining">Remaining</string>
+    <string name="all_quotas">All quotas</string>
+    <string name="lines_count">%1$d lines</string>
+    <string name="addons_count">%1$d add-ons</string>
+    <string name="days_short">%1$dd left</string>
+    <string name="recharge_avg">Avg %1$s EGP</string>
+    <string name="recharge_chart_title">Recent activity</string>
+    <string name="live_synced">Synced</string>
+    <string name="plan_overview">Plan overview</string>
+    <string name="quota_healthy">Healthy</string>
+    <string name="quota_low">Running low</string>
+    <string name="quota_critical">Nearly empty</string>
 </resources>

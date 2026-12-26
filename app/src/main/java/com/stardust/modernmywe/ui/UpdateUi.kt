@@ -2,16 +2,14 @@ package com.stardust.modernmywe.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -21,30 +19,25 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.CircularProgressIndicator
 import androidx.compose.material.Icon
-import androidx.compose.material.LinearProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupProperties
 import com.stardust.modernmywe.BuildConfig
 import com.stardust.modernmywe.R
 import com.stardust.modernmywe.update.UpdateState
+import java.util.Locale
 
 /**
- * Checking for, downloading and installing a new release of this app, in one sheet that always says
- * which of those it is doing: a spinner while the release API is asked, the notes when there is
- * something new, a live bar while the APK comes down, and the hand-off to Android's installer.
+ * Checking for, downloading, and installing a new release of this app inside a frosted glass
+ * bottom sheet with live animated download progress.
  */
-@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun UpdateSheet(
     state: UpdateState,
@@ -56,11 +49,9 @@ fun UpdateSheet(
     onDismiss: () -> Unit,
 ) {
     val c = appColors()
-    val current = BuildConfig.VERSION_NAME
-    // Opening the sheet is the request to look: an idle sheet asks once and then shows the answer.
     LaunchedEffect(Unit) { if (state is UpdateState.Idle) onCheck() }
 
-    SheetFrame(title = stringResource(R.string.app_update), onDismiss = onDismiss) {
+    GlassBottomSheet(title = stringResource(R.string.app_update), onDismiss = onDismiss) {
         when (state) {
             is UpdateState.Idle, is UpdateState.Checking -> Row(
                 Modifier.fillMaxWidth().padding(vertical = 18.dp),
@@ -74,22 +65,24 @@ fun UpdateSheet(
             is UpdateState.UpToDate -> {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Box(
-                        Modifier.size(40.dp).clip(CircleShape).background(c.primarySoft),
+                        Modifier.size(44.dp).clip(CircleShape).background(c.greenSoft),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            painterResource(Oui.checked), contentDescription = null,
-                            tint = c.primarySoftInk, modifier = Modifier.size(20.dp),
+                            painterResource(Oui.checked),
+                            contentDescription = null,
+                            tint = c.green,
+                            modifier = Modifier.size(20.dp),
                         )
                     }
                     Spacer(Modifier.width(12.dp))
                     Column {
                         Body(stringResource(R.string.update_up_to_date), 16f, c.ink, FontWeight.Bold)
                         Spacer(Modifier.height(2.dp))
-                        Body(stringResource(R.string.update_current_version, state.currentVersion), 12f, c.sec)
+                        Body(stringResource(R.string.update_current_version, state.currentVersion), 12.5f, c.sec)
                     }
                 }
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(18.dp))
                 PillButton(
                     text = stringResource(R.string.update_check_again),
                     onClick = onCheck,
@@ -105,15 +98,21 @@ fun UpdateSheet(
                         c.primarySoft,
                         c.primarySoftInk,
                         maxWidth = 240.dp,
+                        borderColor = c.primaryGlow.copy(alpha = 0.25f),
                     )
                     Spacer(Modifier.width(10.dp))
-                    Body(apkSize(state.apkSizeBytes), 12f, c.sec)
+                    Body(apkSize(state.apkSizeBytes), 12.5f, c.sec, FontWeight.Medium)
                 }
                 if (state.releaseNotes.isNotBlank()) {
                     Spacer(Modifier.height(14.dp))
+                    val notesShape = RoundedCornerShape(18.dp)
                     Column(
-                        Modifier.fillMaxWidth().heightIn(max = 180.dp)
-                            .background(c.fieldBg, RoundedCornerShape(16.dp))
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 180.dp)
+                            .clip(notesShape)
+                            .background(c.fieldBg)
+                            .border(0.8.dp, c.divider, notesShape)
                             .padding(14.dp)
                             .verticalScroll(rememberScrollState()),
                     ) {
@@ -133,15 +132,12 @@ fun UpdateSheet(
             is UpdateState.Downloading -> {
                 Body(
                     stringResource(R.string.update_downloading, (state.progress * 100).toInt()),
-                    15f, c.ink, FontWeight.SemiBold,
+                    15f,
+                    c.ink,
+                    FontWeight.SemiBold,
                 )
                 Spacer(Modifier.height(10.dp))
-                LinearProgressIndicator(
-                    progress = state.progress.coerceIn(0f, 1f),
-                    modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(50)),
-                    color = c.primary,
-                    backgroundColor = c.track,
-                )
+                ProgressBar(state.progress.coerceIn(0f, 1f), height = 9.dp)
                 Spacer(Modifier.height(8.dp))
                 Body(
                     stringResource(
@@ -149,7 +145,8 @@ fun UpdateSheet(
                         megabytes(state.downloadedBytes),
                         megabytes(state.totalBytes),
                     ),
-                    12f, c.sec,
+                    12f,
+                    c.sec,
                 )
                 Spacer(Modifier.height(16.dp))
                 PillButton(
@@ -163,7 +160,7 @@ fun UpdateSheet(
             is UpdateState.ReadyToInstall -> {
                 Body(stringResource(R.string.update_ready), 16f, c.ink, FontWeight.Bold)
                 Spacer(Modifier.height(4.dp))
-                Body(stringResource(R.string.update_ready_body), 12f, c.sec)
+                Body(stringResource(R.string.update_ready_body), 12.5f, c.sec)
                 Spacer(Modifier.height(16.dp))
                 PillButton(
                     text = stringResource(R.string.update_install),
@@ -188,27 +185,35 @@ fun UpdateSheet(
 }
 
 /** What this app is, where it comes from, and the way to its own updates. */
-@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun AboutSheet(onCheckUpdates: () -> Unit, onOpenGitHub: () -> Unit, onDismiss: () -> Unit) {
     val c = appColors()
-    SheetFrame(title = stringResource(R.string.about_title), onDismiss = onDismiss) {
+    GlassBottomSheet(title = stringResource(R.string.about_title), onDismiss = onDismiss) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Image(
-                painterResource(R.drawable.we_mark),
-                contentDescription = null,
-                modifier = Modifier.size(64.dp).clip(CircleShape),
-            )
+            Box(
+                Modifier
+                    .size(72.dp)
+                    .clip(CircleShape)
+                    .border(1.5.dp, c.primaryGlow.copy(alpha = 0.45f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Image(
+                    painterResource(R.drawable.we_mark),
+                    contentDescription = null,
+                    modifier = Modifier.size(66.dp).clip(CircleShape),
+                )
+            }
             Spacer(Modifier.height(12.dp))
-            Body(stringResource(R.string.app_name), 20f, c.ink, FontWeight.ExtraBold, align = TextAlign.Center)
+            Body(stringResource(R.string.app_name), 22f, c.ink, FontWeight.ExtraBold, align = TextAlign.Center)
             Spacer(Modifier.height(6.dp))
             Pill(
                 stringResource(R.string.update_version_pill_single, BuildConfig.VERSION_NAME),
                 c.primarySoft,
                 c.primarySoftInk,
+                borderColor = c.primaryGlow.copy(alpha = 0.25f),
             )
             Spacer(Modifier.height(14.dp))
-            Body(stringResource(R.string.about_description), 12.5f, c.sec, align = TextAlign.Center)
+            Body(stringResource(R.string.about_description), 13f, c.sec, align = TextAlign.Center)
         }
         Spacer(Modifier.height(18.dp))
         PillButton(
@@ -221,46 +226,12 @@ fun AboutSheet(onCheckUpdates: () -> Unit, onOpenGitHub: () -> Unit, onDismiss: 
     }
 }
 
-/** The one bottom-sheet frame the two app sheets share: scrim, handle, title, content. */
-@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
-@Composable
-private fun SheetFrame(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    val c = appColors()
-    Popup(
-        alignment = Alignment.BottomCenter,
-        onDismissRequest = onDismiss,
-        properties = PopupProperties(focusable = true, usePlatformDefaultWidth = false),
-    ) {
-        Box(Modifier.fillMaxSize()) {
-            Clickable(onClick = onDismiss, modifier = Modifier.fillMaxSize()) {
-                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)))
-            }
-            Column(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                    .background(c.card, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-                    .navigationBarsPadding()
-                    .padding(top = 10.dp, bottom = 16.dp, start = 20.dp, end = 20.dp),
-            ) {
-                Box(
-                    Modifier.align(Alignment.CenterHorizontally)
-                        .size(width = 38.dp, height = 5.dp)
-                        .background(c.divider, RoundedCornerShape(50)),
-                )
-                Spacer(Modifier.height(16.dp))
-                Body(title, 18f, c.ink, FontWeight.Bold)
-                Spacer(Modifier.height(12.dp))
-                content()
-            }
-        }
-    }
-}
-
 @Composable
 private fun QuietLink(text: String, onClick: () -> Unit) {
     val c = appColors()
     Clickable(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
-            Body(text, 13f, c.primary, FontWeight.SemiBold)
+            Body(text, 13.5f, c.primarySoftInk, FontWeight.SemiBold)
         }
     }
 }
@@ -281,7 +252,7 @@ private fun ErrorBoxText(message: String) {
 
 /** A size in megabytes, the way a download is usually read. */
 private fun megabytes(bytes: Long): String =
-    String.format(java.util.Locale.getDefault(), "%.1f MB", bytes / (1024.0 * 1024.0))
+    String.format(Locale.getDefault(), "%.1f MB", bytes / (1024.0 * 1024.0))
 
 /** The APK's own size, or an empty string when GitHub did not say. */
 private fun apkSize(bytes: Long): String = if (bytes > 0) megabytes(bytes) else ""

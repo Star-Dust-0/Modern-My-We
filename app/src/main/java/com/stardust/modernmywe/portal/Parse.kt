@@ -152,11 +152,14 @@ object PortalParser {
 
     /**
      * Whether these answers already carry the account's own data, which is the question the sign-in
-     * flow asks on every page event. It is the same decision [parse] makes, so a refusal - a
-     * non-200 status, or a header whose retCode is not "0", or an answer with no body - can never
-     * be read as data by one and as nothing by the other.
+     * flow asks on every page event. It checks the exact same four acceptance predicates [parse]
+     * uses without allocating lists or sorting recharges on every page tick.
      */
-    fun hasData(items: List<Captured>): Boolean = parse(items) != null
+    fun hasData(items: List<Captured>): Boolean =
+        accepted(items, "queryBalance") != null ||
+            accepted(items, "queryFreeUnit") != null ||
+            accepted(items, "getSubscribedOfferings") != null ||
+            billInfo(items) != null
 
     /**
      * Returns null only when the portal accepted nothing at all. A landline, a postpaid line and a

@@ -5,6 +5,8 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -15,8 +17,8 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,38 +26,39 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.Icon
 import androidx.compose.material.LinearProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.stardust.modernmywe.R
 import com.stardust.modernmywe.applySystemBars
@@ -63,16 +66,14 @@ import com.stardust.modernmywe.portal.PortalHooks
 import com.stardust.modernmywe.update.UpdateState
 
 /**
- * The portal signs in and signs its own requests inside a WebView. The app types into the portal's
- * own sign-in page, reads the responses the page receives, and draws everything natively.
- *
- * This file is only layout and intents: the state machine lives in [AppViewModel] and the WebView
- * orchestration in [com.stardust.modernmywe.portal.PortalController].
+ * Root composition: collects lifecycle-aware UI state from [AppViewModel], hosts the hidden
+ * WebView portal session, paints the ambient WE glass backdrop, and coordinates all tabs and
+ * modal glass sheets.
  */
 @Composable
 fun App(launch: Launch) {
     val vm: AppViewModel = viewModel()
-    val s by vm.state.collectAsState()
+    val s by vm.state.collectAsStateWithLifecycle()
     val systemDark = isSystemInDarkTheme()
     val dark = when (s.themeMode) {
         ThemeMode.SYSTEM -> systemDark
@@ -87,6 +88,7 @@ private fun AppContent(launch: Launch, dark: Boolean, vm: AppViewModel, s: AppUi
     val ctx = LocalContext.current
     val activity = ctx as? FragmentActivity
     val c = appColors()
+    val rtlSign = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
 
     DisposableEffect(activity) {
         vm.setHost(activity)
@@ -105,15 +107,9 @@ private fun AppContent(launch: Launch, dark: Boolean, vm: AppViewModel, s: AppUi
     }
 
     Box(Modifier.fillMaxSize().background(c.bg)) {
-        // The bar's measured height, so the page below it is never covered by it.
         var siteBarHeight by remember { mutableStateOf(0.dp) }
         if (!s.demo) {
             AndroidView(
-                // The page is laid out at the real screen size even while the app's own screen is on top:
-                // a one-pixel viewport makes the portal's own layout degenerate, and the page then
-                // never renders the parts the app has to read.
-                // With the site open the page is laid out below the bar; on the app's own screens it
-                // keeps the whole screen so the portal's layout stays the real one.
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(top = if (s.showSite) siteBarHeight else 0.dp)
@@ -128,8 +124,6 @@ private fun AppContent(launch: Launch, dark: Boolean, vm: AppViewModel, s: AppUi
                     vm.detach(web)
                     PortalHooks.dispose(web)
                 },
-                // While the app's own screens are on top the page must not take focus or be read out
-                // by an accessibility service: it is invisible, so nothing on it is on screen.
                 update = { web ->
                     web.isFocusable = s.showSite
                     web.isFocusableInTouchMode = s.showSite
@@ -144,8 +138,6 @@ private fun AppContent(launch: Launch, dark: Boolean, vm: AppViewModel, s: AppUi
 
         if (s.showSite) {
             BackHandler { vm.closeSite() }
-            // No opaque surface over the page: the bar sits above it, and the WebView above is
-            // laid out below the bar's measured height.
             Column(Modifier.fillMaxSize()) {
                 SiteBar(
                     onClose = { vm.closeSite() },
@@ -156,13 +148,16 @@ private fun AppContent(launch: Launch, dark: Boolean, vm: AppViewModel, s: AppUi
                 )
                 if (s.siteLoading) {
                     LinearProgressIndicator(
-                        modifier = Modifier.fillMaxWidth().height(2.dp),
+                        modifier = Modifier.fillMaxWidth().height(2.5.dp),
                         color = c.primary,
                         backgroundColor = c.divider,
                     )
                 }
             }
         } else {
+            // Living ambient WE violet aura behind all frosted glass surfaces.
+            AmbientBackdrop()
+
             val data = s.lineData
             when {
                 s.phase == AppPhase.Ready && data != null -> {
@@ -171,9 +166,11 @@ private fun AppContent(launch: Launch, dark: Boolean, vm: AppViewModel, s: AppUi
                         AnimatedContent(
                             targetState = s.tab,
                             transitionSpec = {
-                                val dir = if (targetState > initialState) 1 else -1
-                                (slideInHorizontally { it * dir / 4 } + fadeIn()) togetherWith
-                                    (slideOutHorizontally { -it * dir / 4 } + fadeOut()) using SizeTransform(clip = false)
+                                val dir = (if (targetState > initialState) 1 else -1) * rtlSign
+                                val anim = tween<androidx.compose.ui.unit.IntOffset>(250, easing = FastOutSlowInEasing)
+                                (slideInHorizontally(anim) { it * dir / 5 } + fadeIn(tween(220))) togetherWith
+                                    (slideOutHorizontally(anim) { -it * dir / 5 } + fadeOut(tween(150))) using
+                                    SizeTransform(clip = false)
                             },
                             label = "tabs",
                         ) { page ->
@@ -213,6 +210,7 @@ private fun AppContent(launch: Launch, dark: Boolean, vm: AppViewModel, s: AppUi
                                 else -> AccountScreen(
                                     d = data,
                                     hasSavedCreds = s.hasSavedCreds,
+                                    refreshing = s.isRefreshing,
                                     onOpenSite = { vm.openSite() },
                                     onSignOut = { vm.signOut() },
                                     onSignOutAndClear = { vm.signOutAndClear() },
@@ -225,7 +223,6 @@ private fun AppContent(launch: Launch, dark: Boolean, vm: AppViewModel, s: AppUi
                                     onRechargeOnSite = { vm.openRechargePage() },
                                     onBiometric = { vm.toggleBiometric() },
                                     savedAccounts = s.savedAccounts,
-                                    activeAccountId = s.activeAccountId,
                                     sheet = s.sheet,
                                     onSheet = { vm.openSheet(it) },
                                     onOpenUpdate = { vm.openSheet(AppSheet.Update) },
@@ -235,19 +232,21 @@ private fun AppContent(launch: Launch, dark: Boolean, vm: AppViewModel, s: AppUi
                                 )
                             }
                         }
-                        // The bar floats over the content, so a scrim behind it stops scrolled text
-                        // from showing through the gap under the pill.
+
+                        // Soft fade scrim beneath the floating frosted glass dock
                         Box(
-                            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                            Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
                                 .background(
                                     Brush.verticalGradient(
                                         0f to Color.Transparent,
-                                        0.45f to c.bg.copy(alpha = 0.92f),
-                                        1f to c.bg,
+                                        0.42f to c.bg.copy(alpha = 0.88f),
+                                        1f to c.bg.copy(alpha = 0.98f),
                                     ),
                                 )
                                 .navigationBarsPadding()
-                                .padding(top = 20.dp, bottom = 12.dp),
+                                .padding(top = 22.dp, bottom = 12.dp),
                         ) {
                             BottomPill(s.tab, { vm.selectTab(it) })
                         }
@@ -319,8 +318,6 @@ private fun AppContent(launch: Launch, dark: Boolean, vm: AppViewModel, s: AppUi
         }
     }
 
-    // The sheets that belong to no single screen: the saved accounts are managed from the sign-in
-    // screen and from Settings alike, so one sheet serves both.
     if (s.sheet == AppSheet.Update) {
         UpdateSheet(
             state = s.updateState,
@@ -353,7 +350,7 @@ private fun AppContent(launch: Launch, dark: Boolean, vm: AppViewModel, s: AppUi
     }
 }
 
-/** The bar over the embedded portal: close, the host with its lock, and a reload. */
+/** The frosted bar over the embedded portal: close, HTTPS host pill, and reload/finish switch. */
 @Composable
 private fun SiteBar(
     onClose: () -> Unit,
@@ -367,44 +364,66 @@ private fun SiteBar(
     val reloadLabel = stringResource(R.string.site_reload)
     val density = LocalDensity.current
     Row(
-        Modifier.fillMaxWidth().statusBarsPadding().background(c.bg)
+        Modifier
+            .fillMaxWidth()
+            .background(c.surfaceElevated)
             .onSizeChanged { onMeasured(with(density) { it.height.toDp() }) }
+            .statusBarsPadding()
             .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Clickable(onClick = onClose, modifier = Modifier.size(44.dp).semantics { contentDescription = closeLabel }) {
+        Clickable(
+            onClick = onClose,
+            scaleOnPress = true,
+            modifier = Modifier
+                .size(42.dp)
+                .glassIconSurface(CircleShape)
+                .semantics { contentDescription = closeLabel },
+        ) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Icon(
                     painterResource(Oui.close),
                     contentDescription = null,
                     tint = c.ink,
-                    modifier = Modifier.size(22.dp),
+                    modifier = Modifier.size(20.dp),
                 )
             }
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier
+                .clip(PillShape)
+                .background(c.fieldBg)
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Icon(
                 painterResource(Oui.lock),
                 contentDescription = null,
-                tint = c.sec,
-                modifier = Modifier.size(14.dp),
+                tint = c.green,
+                modifier = Modifier.size(13.dp),
             )
             Box(Modifier.size(6.dp))
-            Body("my.te.eg", 14f, c.ink, FontWeight.SemiBold)
+            Body("my.te.eg", 13.5f, c.ink, FontWeight.SemiBold)
             Box(Modifier.size(6.dp))
-            Body(stringResource(R.string.site_https), 11f, c.sec)
+            Body(stringResource(R.string.site_https), 10.5f, c.sec)
         }
         Clickable(
             onClick = if (switching) onSwitchDone else onReload,
+            scaleOnPress = true,
             modifier = if (switching) {
-                // The words need their own width; a 44 dp box cut them in half.
-                Modifier.defaultMinSize(minHeight = 44.dp).wrapContentWidth()
-                    .clip(RoundedCornerShape(50)).background(c.primarySoft)
+                Modifier
+                    .defaultMinSize(minHeight = 42.dp)
+                    .wrapContentWidth()
+                    .clip(PillShape)
+                    .background(c.primarySoft)
                     .padding(horizontal = 14.dp, vertical = 8.dp)
                     .semantics { contentDescription = reloadLabel }
             } else {
-                Modifier.size(44.dp).semantics { contentDescription = reloadLabel }
+                Modifier
+                    .size(42.dp)
+                    .glassIconSurface(CircleShape)
+                    .semantics { contentDescription = reloadLabel }
             },
         ) {
             if (switching) {
@@ -417,7 +436,7 @@ private fun SiteBar(
                         painterResource(Oui.refresh),
                         contentDescription = null,
                         tint = c.ink,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(19.dp),
                     )
                 }
             }

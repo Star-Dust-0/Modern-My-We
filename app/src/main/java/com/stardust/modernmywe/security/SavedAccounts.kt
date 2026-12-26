@@ -1,5 +1,6 @@
 package com.stardust.modernmywe.security
 
+import androidx.compose.runtime.Immutable
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -11,6 +12,7 @@ import org.json.JSONObject
  * nothing that would be worth reading from a backup - which is why it can live in plain preferences
  * while the sign-in itself stays behind the keystore.
  */
+@Immutable
 data class SavedAccountMeta(
     val id: String,
     val number: String,

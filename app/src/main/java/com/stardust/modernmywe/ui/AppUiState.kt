@@ -35,6 +35,7 @@ enum class AppErrorKind {
 }
 
 /** [detail] is the portal's own error line when it sent one. */
+@Immutable
 data class AppError(val kind: AppErrorKind, val detail: String? = null)
 
 /** A short message for the user after an action, not an error. */
@@ -54,6 +55,7 @@ class CaptchaData(val bytes: ByteArray) {
  * The one immutable description of what the app is showing. Every screen reads this and nothing
  * else, so a screen can never disagree with the state machine behind it.
  */
+@Immutable
 data class AppUiState(
     val phase: AppPhase = AppPhase.Locked,
     val tab: Int = 0,

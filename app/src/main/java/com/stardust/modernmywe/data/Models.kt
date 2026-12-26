@@ -1,6 +1,9 @@
 package com.stardust.modernmywe.data
 
+import androidx.compose.runtime.Immutable
+
 /** One consumption tab returned by the portal. [name] is the tab's own name, never assumed. */
+@Immutable
 data class UnitTab(
     val name: String,
     val offeringName: String?,
@@ -12,10 +15,13 @@ data class UnitTab(
     val measureUnit: String? = null,
 ) {
     val fractionUsed: Float get() = if (total <= 0.0) 0f else (used / total).toFloat().coerceIn(0f, 1f)
+    val fractionRemaining: Float get() = if (total <= 0.0) 0f else (remain / total).toFloat().coerceIn(0f, 1f)
 }
 
+@Immutable
 data class Recharge(val amountEgp: Double, val atMillis: Long, val balanceAfterEgp: Double?)
 
+@Immutable
 data class AddOn(
     val name: String,
     val expiryMillis: Long?,
@@ -24,6 +30,7 @@ data class AddOn(
     val nameAr: String? = null,
 )
 
+@Immutable
 data class Plan(
     val name: String,
     val renewalMillis: Long?,
@@ -33,11 +40,14 @@ data class Plan(
 )
 
 /** One line the portal reports on this account. */
+@Immutable
 data class LineRef(val number: String)
 
 /** The bill a postpaid or landline account owes, when the portal reports one. */
+@Immutable
 data class BillInfo(val amountDueEgp: Double, val dueDateMillis: Long?, val status: String? = null)
 
+@Immutable
 data class LineData(
     val number: String?,
     val plan: Plan?,

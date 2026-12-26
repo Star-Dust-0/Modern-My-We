@@ -168,6 +168,7 @@ object AppUpdater {
             if (conn.responseCode != 200) throw IllegalStateException("GitHub answered " + conn.responseCode)
             val total = conn.contentLengthLong.takeIf { it > 0 } ?: info.apkSizeBytes
             var done = 0L
+            var lastEmit = 0L
             conn.inputStream.use { input ->
                 part.outputStream().use { out ->
                     val buf = ByteArray(64 * 1024)
@@ -177,11 +178,16 @@ object AppUpdater {
                         if (read <= 0) break
                         out.write(buf, 0, read)
                         done += read
-                        onProgress(done, total)
+                        val now = System.currentTimeMillis()
+                        if (now - lastEmit >= 75L || (total > 0 && done >= total)) {
+                            lastEmit = now
+                            onProgress(done, total)
+                        }
                     }
                     out.flush()
                 }
             }
+            onProgress(done, total)
             if (!part.renameTo(target)) {
                 part.copyTo(target, overwrite = true)
                 part.delete()

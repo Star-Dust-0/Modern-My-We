@@ -233,4 +233,21 @@
     <string name="about_title">حول التطبيق</string>
     <string name="about_description">تطبيق غير رسمي مفتوح المصدر لمتابعة خطوط المصرية للاتصالات / WE. بيسجّل الدخول على my.te.eg نفسه ويقرأ بيانات الخط من غير ما يغيّر فيه، والباسورد المحفوظ بيفضل مشفّر على الموبايل.</string>
     <string name="about_github">مستودع GitHub</string>
+
+    <!-- dashboard insights -->
+    <string name="stat_used">المستهلك</string>
+    <string name="stat_total">الإجمالي</string>
+    <string name="stat_daily_budget">المعدل اليومي</string>
+    <string name="stat_remaining">المتبقي</string>
+    <string name="all_quotas">كل الباقات</string>
+    <string name="lines_count">%1$d خطوط</string>
+    <string name="addons_count">%1$d إضافات</string>
+    <string name="days_short">باقي %1$d يوم</string>
+    <string name="recharge_avg">متوسط %1$s ج.م</string>
+    <string name="recharge_chart_title">النشاط الأخير</string>
+    <string name="live_synced">محدّث</string>
+    <string name="plan_overview">ملخص الباقة</string>
+    <string name="quota_healthy">ممتاز</string>
+    <string name="quota_low">قرب يخلص</string>
+    <string name="quota_critical">شبه منتهي</string>
 </resources>

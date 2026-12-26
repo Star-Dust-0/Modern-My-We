@@ -14,6 +14,7 @@ import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import java.io.ByteArrayInputStream
 import java.net.URI
 
@@ -34,12 +35,12 @@ class PortalBridge {
      */
     private val _tick = MutableStateFlow(0L)
     val tick: StateFlow<Long> = _tick
-    private fun bump() { _tick.value = _tick.value + 1 }
+    private fun bump() { _tick.update { it + 1L } }
 
     @JavascriptInterface
     fun onResponse(method: String, url: String, status: Int, body: String, requestBody: String) {
         val item = Captured(method, url, status, body.take(MAX_BODY), System.currentTimeMillis(), requestBody.take(20_000))
-        _responses.value = (_responses.value + item).takeLast(MAX_KEPT)
+        _responses.update { (it + item).takeLast(MAX_KEPT) }
         bump()
     }
 
@@ -155,20 +156,27 @@ object PortalHooks {
         null
     }
 
-    private fun fetchAllowed(url: String): ByteArray? = try {
-        val conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
-        // A redirect would carry the cookie to wherever it points, so this connection never follows one.
-        conn.instanceFollowRedirects = false
-        CookieManager.getInstance().getCookie(url)?.let { conn.setRequestProperty("Cookie", it) }
-        conn.setRequestProperty("User-Agent", USER_AGENT)
-        conn.setRequestProperty("Referer", HOME)
-        conn.connectTimeout = 8000
-        conn.readTimeout = 8000
-        val type = conn.contentType?.lowercase().orEmpty()
-        val bytes = conn.inputStream.use { it.readBytes() }
-        if (conn.responseCode == 200 && type.startsWith("image") && bytes.isNotEmpty()) bytes else null
-    } catch (e: Exception) {
-        null
+    private fun fetchAllowed(url: String): ByteArray? {
+        var conn: java.net.HttpURLConnection? = null
+        return try {
+            conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+            // A redirect would carry the cookie to wherever it points, so this connection never follows one.
+            conn.instanceFollowRedirects = false
+            CookieManager.getInstance().getCookie(url)?.let { conn.setRequestProperty("Cookie", it) }
+            conn.setRequestProperty("User-Agent", USER_AGENT)
+            conn.setRequestProperty("Referer", HOME)
+            conn.connectTimeout = 8000
+            conn.readTimeout = 8000
+            val code = conn.responseCode
+            val type = conn.contentType?.lowercase().orEmpty()
+            if (code != 200 || !type.startsWith("image")) return null
+            val bytes = conn.inputStream.use { it.readBytes() }
+            if (bytes.isNotEmpty()) bytes else null
+        } catch (e: Exception) {
+            null
+        } finally {
+            conn?.disconnect()
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface", "RequiresFeature")
@@ -204,8 +212,9 @@ object PortalHooks {
                 // untouched: answering one of those from here drops the headers the browser's
                 // own cross-origin checks need, and the page then draws nothing at all.
                 if (request.method != "GET") return null
+                var conn: java.net.HttpURLConnection? = null
                 return try {
-                    val conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+                    conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
                     conn.instanceFollowRedirects = false
                     CookieManager.getInstance().getCookie(url)?.let { conn.setRequestProperty("Cookie", it) }
                     conn.setRequestProperty("User-Agent", USER_AGENT)
@@ -214,10 +223,10 @@ object PortalHooks {
                     conn.readTimeout = 8000
                     conn.connect()
                     if (conn.responseCode != 200) return null
+                    val mime = conn.contentType?.substringBefore(';')?.trim().orEmpty().ifEmpty { "image/png" }
                     val bytes = conn.inputStream.use { it.readBytes() }
                     if (bytes.isEmpty() || bytes.size > 512_000) return null
                     bridge.setCaptcha(bytes)
-                    val mime = conn.contentType?.substringBefore(';')?.trim().orEmpty().ifEmpty { "image/png" }
                     // The answer carries the cross-origin headers the page's own script needs, so
                     // taking the picture here cannot break the page that asked for it.
                     WebResourceResponse(
@@ -230,6 +239,8 @@ object PortalHooks {
                     )
                 } catch (e: Exception) {
                     null
+                } finally {
+                    conn?.disconnect()
                 }
             }
 

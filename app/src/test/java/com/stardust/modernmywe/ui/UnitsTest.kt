@@ -39,4 +39,12 @@ class UnitsTest {
         assertEquals(UnitKind.GENERIC, unitKind(tab("Units", null)))
         assertEquals(UnitKind.GENERIC, unitKind(tab("International", null)))
     }
+
+    @Test
+    fun remainingFractionIsClampedAndSafeForZeroTotal() {
+        assertEquals(0.7f, UnitTab("Internet", null, 100.0, 30.0, 70.0, null, "GB").fractionRemaining, 0.0001f)
+        assertEquals(0f, UnitTab("Internet", null, 0.0, 0.0, 0.0, null, "GB").fractionRemaining, 0.0001f)
+        assertEquals(1f, UnitTab("Internet", null, 100.0, 0.0, 120.0, null, "GB").fractionRemaining, 0.0001f)
+        assertEquals(0f, UnitTab("Internet", null, 100.0, 110.0, -5.0, null, "GB").fractionRemaining, 0.0001f)
+    }
 }

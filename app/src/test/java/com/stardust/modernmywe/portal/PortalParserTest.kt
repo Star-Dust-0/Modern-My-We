@@ -168,4 +168,40 @@ class PortalParserTest {
         assertNotNull(data)
         assertNull(data!!.balanceEgp)
     }
+
+    @Test
+    fun hasDataMatchesParseForAcceptedAndRefusedPayloads() {
+        val refused = listOf(
+            captured("queryBalance", """{"header":{"retCode":"1"},"body":{}}"""),
+            captured("queryFreeUnit", """{"header":{"retCode":"0"}}"""),
+        )
+        assertEquals(false, PortalParser.hasData(refused))
+        assertNull(PortalParser.parse(refused))
+
+        val billOnly = listOf(
+            captured("queryUnpaidBill", """{"header":{"retCode":"0"},"body":{"amountDue":2500000,"dueDate":1800000000000}}"""),
+        )
+        assertEquals(true, PortalParser.hasData(billOnly))
+        assertNotNull(PortalParser.parse(billOnly))
+
+        val acceptedUnits = listOf(captured("queryFreeUnit", unitsBody))
+        assertEquals(true, PortalParser.hasData(acceptedUnits))
+        assertNotNull(PortalParser.parse(acceptedUnits))
+    }
+
+    @Test
+    fun portalBridgeHandlesConcurrentResponsesWithoutLosingTicks() {
+        val bridge = PortalBridge()
+        val threads = (1..4).map { t ->
+            Thread {
+                repeat(25) { i ->
+                    bridge.onResponse("POST", "https://my.te.eg/echannel/service/t$t/$i", 200, "{}", "")
+                }
+            }
+        }
+        threads.forEach { it.start() }
+        threads.forEach { it.join() }
+        assertEquals(100, bridge.responses.value.size)
+        assertEquals(100L, bridge.tick.value)
+    }
 }

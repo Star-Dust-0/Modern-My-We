@@ -238,7 +238,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun unlock() {
         val act = host ?: return
         val app = getApplication<Application>()
-        val only = _state.value.savedAccounts.firstOrNull()
+        val targetId = _state.value.activeAccountId
+        val only = _state.value.savedAccounts.firstOrNull { it.id == targetId }
+            ?: _state.value.savedAccounts.firstOrNull()
         _state.update { it.copy(phase = AppPhase.Locked, busy = true, error = null, activeAccountId = only?.id) }
         val cipher: Cipher = try {
             if (only != null) Vault.decryptCipher(app, only.id) else Vault.legacyDecryptCipher(app)
@@ -258,7 +260,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         Unlock.prompt(
             act, cipher,
             getApplication<Application>().getString(R.string.biometric_unlock_title),
-            getApplication<Application>().getString(R.string.biometric_unlock_subtitle),
+            only?.label?.takeIf { it.isNotBlank() } ?: only?.number
+                ?: getApplication<Application>().getString(R.string.biometric_unlock_subtitle),
             getApplication<Application>().getString(R.string.cancel),
             onOk = { ok ->
                 val plain = try {
@@ -353,8 +356,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 number = creds.number,
                 busy = false,
                 phase = AppPhase.Working,
-                lineData = cached?.data ?: it.lineData,
-                lastUpdatedMillis = cached?.atMillis ?: it.lastUpdatedMillis,
+                lineData = if (switching) cached?.data else (cached?.data ?: it.lineData),
+                lastUpdatedMillis = if (switching) cached?.atMillis else (cached?.atMillis ?: it.lastUpdatedMillis),
                 fromCache = cached != null,
                 activeAccountId = meta.id,
                 savedAccounts = Vault.listAccounts(app),
@@ -416,6 +419,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // form would fight over it.
         typeWatch?.cancel()
         typeWatch = null
+        attempt?.cancel()
         session = creds
         _state.update {
             it.copy(
@@ -434,6 +438,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     creds.number, creds.password, serviceType,
                     lookForServiceTypes = ServiceNumbers.kind(creds.number) == LineKind.Landline,
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 android.util.Log.i("MMW", "the attempt ended in an exception", e)
                 PortalResult.Failed(PortalError.NoAnswer)
@@ -444,8 +450,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun submitCode() {
         val code = _state.value.code
+        attempt?.cancel()
         _state.update { it.copy(busy = true, error = null) }
-        viewModelScope.launch { applyResult(controller.submitCaptcha(code)) }
+        attempt = viewModelScope.launch {
+            val result = try {
+                controller.submitCaptcha(code)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.i("MMW", "captcha attempt ended in an exception", e)
+                PortalResult.Failed(PortalError.NoAnswer)
+            }
+            applyResult(result)
+        }
     }
 
     fun refreshCaptcha() {
@@ -685,19 +702,28 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun refresh() {
         if (_state.value.isRefreshing) return
+        if (_state.value.demo) return
         rechargeRequested = false
         _state.update { it.copy(isRefreshing = true, error = null) }
         viewModelScope.launch {
-            val ok = controller.refresh()
-            if (!ok) {
-                val creds = session
-                if (creds != null) {
-                    applyResult(controller.signIn(creds.number, creds.password, creds.serviceType))
-                } else {
-                    _state.update { it.copy(error = AppError(AppErrorKind.NoAnswer), phase = AppPhase.Login) }
+            try {
+                val ok = controller.refresh()
+                if (!ok) {
+                    val creds = session
+                    if (creds != null) {
+                        applyResult(controller.signIn(creds.number, creds.password, creds.serviceType))
+                    } else {
+                        _state.update { it.copy(error = AppError(AppErrorKind.NoAnswer), phase = AppPhase.Login) }
+                    }
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.i("MMW", "refresh ended in an exception", e)
+                _state.update { it.copy(error = AppError(AppErrorKind.NoAnswer)) }
+            } finally {
+                _state.update { it.copy(isRefreshing = false) }
             }
-            _state.update { it.copy(isRefreshing = false) }
         }
     }
 
@@ -839,17 +865,25 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         rechargeRequested = false
         _state.update { it.copy(showSite = false, switchingLine = false, isRefreshing = true) }
         viewModelScope.launch {
-            // The page already holds the session the user switched in, so the dashboard is loaded
-            // and its own answers are read. Signing in again with the old line's credentials is what
-            // used to put the old line back.
-            val refreshed = controller.refresh()
-            if (!refreshed) {
-                val creds = session
-                if (creds != null) {
-                    applyResult(controller.signIn(creds.number, creds.password, creds.serviceType))
+            try {
+                // The page already holds the session the user switched in, so the dashboard is loaded
+                // and its own answers are read. Signing in again with the old line's credentials is what
+                // used to put the old line back.
+                val refreshed = controller.refresh()
+                if (!refreshed) {
+                    val creds = session
+                    if (creds != null) {
+                        applyResult(controller.signIn(creds.number, creds.password, creds.serviceType))
+                    }
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.i("MMW", "finishSwitch ended in an exception", e)
+                _state.update { it.copy(error = AppError(AppErrorKind.NoAnswer)) }
+            } finally {
+                _state.update { it.copy(isRefreshing = false) }
             }
-            _state.update { it.copy(isRefreshing = false) }
         }
     }
 
@@ -865,12 +899,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private companion object {
         /** The release the update sheet draws in the captured screens; no network is touched. */
         val DEMO_UPDATE = UpdateState.Available(
-            latestVersion = "1.3.0",
-            currentVersion = "1.2.0",
-            releaseNotes = "\u2022 Single-tap sign-in fixed\n\u2022 Modern menus in dark and light\n\u2022 Saved accounts with one fingerprint\n\u2022 In-app updater",
-            apkUrl = AppUpdater.ALLOWED_APK_PREFIX + "v1.3.0/MyWE-1.3.0.apk",
-            apkName = "MyWE-1.3.0.apk",
-            apkSizeBytes = 2_900_000L,
+            latestVersion = "2.0.0",
+            currentVersion = "1.3.0",
+            releaseNotes = "\u2022 Modern Android glassmorphic redesign\n\u2022 Informative dashboard with all-quota glance & recharge analytics\n\u2022 Fluid spring animations & frosted glass navigation\n\u2022 Bug fixes and performance optimizations",
+            apkUrl = AppUpdater.ALLOWED_APK_PREFIX + "v2.0.0/MyWE-2.0.0.apk",
+            apkName = "MyWE-2.0.0.apk",
+            apkSizeBytes = 3_100_000L,
             releasePageUrl = AppUpdater.RELEASES_URL,
         )
 

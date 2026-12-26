@@ -1,27 +1,26 @@
-<p align="center">
-  <img src="docs/screenshots/icon.png" alt="My WE" width="96" height="96">
-</p>
+<div align="center">
 
-<h1 align="center">My WE</h1>
+<img src="docs/screenshots/icon.png" alt="My WE icon" width="96" height="96">
 
-<p align="center">Your WE line, in a clean native app: balance, plan and remaining units, recharges and add-ons, read straight from your own account.</p>
+# My WE
 
-<p align="center">
-  <a href="https://github.com/Star-Dust-0/Modern-My-We/releases/latest"><b>Download the latest version</b></a>
-</p>
+**Your WE line, in a clean native app.**
 
----
+![Platform](https://img.shields.io/badge/platform-Android%208.0%2B-green)
+![Version](https://img.shields.io/badge/version-1.3.0-orange)
+![License](https://img.shields.io/badge/license-MIT-blue)
 
-My WE is a native Android app for a WE (Telecom Egypt) line. It signs in to the portal the same way the
-website does, reads what the portal itself sends back, and draws it in a fast, quiet interface with the
-WE purple identity, an OLED dark theme and full Arabic support. Your password never leaves the phone
-except to WE, and it is stored encrypted behind your fingerprint only if you ask it to be.
+[Download](https://github.com/Star-Dust-0/Modern-My-We/releases/latest) · [Features](#features) · [Screenshots](#screenshots) · [Install](#download-and-install)
+
+</div>
+
+My WE is a native Android app for a WE (Telecom Egypt) line. It signs in to the portal the same way the website does, reads what the portal itself sends back, and draws it in a fast, quiet interface with the WE purple identity, an OLED dark theme and full Arabic support. Your password never leaves the phone except to WE, and it is stored encrypted behind your fingerprint only if you ask it to be.
 
 ## Features
 
-| | |
+| Feature | What it does |
 | --- | --- |
-| **Everything at a glance** | Your plan, the remaining amount with a progress bar, the renewal date, the balance and the quick services, on one home screen. |
+| **Everything at a glance** | Your plan, the remaining amount with a progress bar, the renewal date, the balance and the quick services on one home screen. |
 | **Plan and usage** | Every consumption tab the portal reports, with what is left, what is used and when it expires, plus the active add-ons. |
 | **Recharges** | The full recharge history with its total, the number of recharges and the date of the last one. |
 | **Your lines** | Every line on the account, with a switch that opens the portal's own line picker. |
@@ -29,31 +28,63 @@ except to WE, and it is stored encrypted behind your fingerprint only if you ask
 | **Light, dark and Arabic** | The WE purple design in a light theme and an OLED black dark theme, in Arabic and English, right to left and left to right. |
 | **Private by design** | Only WE's own addresses are loaded, third-party cookies are off, and the app reads the account without changing anything in it. |
 
-## Screens
+## Screenshots
+
+<div align="center">
 
 | Home | Home, dark | Plan |
 | --- | --- | --- |
-| ![Home](docs/screenshots/home.png) | ![Home in dark](docs/screenshots/home_dark.png) | ![Plan](docs/screenshots/usage.png) |
+| <img src="docs/screenshots/home.png" width="220"> | <img src="docs/screenshots/home_dark.png" width="220"> | <img src="docs/screenshots/usage.png" width="220"> |
+| **Recharges** | **Account** | **Sign in (Arabic)** |
+| <img src="docs/screenshots/recharges.png" width="220"> | <img src="docs/screenshots/account.png" width="220"> | <img src="docs/screenshots/login_ar.png" width="220"> |
+| **Verification** | **Verification, dark** | |
+| <img src="docs/screenshots/verification.png" width="220"> | <img src="docs/screenshots/verification_dark.png" width="220"> | |
 
-| Reports | More | Sign in, Arabic |
-| --- | --- | --- |
-| ![Reports](docs/screenshots/recharges.png) | ![More](docs/screenshots/account.png) | ![Sign in in Arabic](docs/screenshots/login_ar.png) |
+</div>
 
-| Verification | Verification, dark |
-| --- | --- |
-| ![Verification](docs/screenshots/verification.png) | ![Verification in dark](docs/screenshots/verification_dark.png) |
+## Download and install
 
-## Download
+The current version is **1.3.0**. Get the signed APK from the [latest release](https://github.com/Star-Dust-0/Modern-My-We/releases/latest):
 
-The signed APK is on the [releases page](https://github.com/Star-Dust-0/Modern-My-We/releases/latest).
-Open it on the phone to install. Android 8.0 or newer.
+1. Download the APK.
+2. Open it on the phone.
+3. Allow installing from that source when Android asks.
 
-## About
+## Requirements
 
-**Developer:** محمد النجار
+- Android 8.0 or newer.
+- An internet connection.
+- A WE (Telecom Egypt) line. Your sign-in goes to WE's own website, and everything the app shows is what that website already shows you.
 
-**Brought to you by [Instinct](https://instinct.com).**
+## Project structure
 
-> My WE is an unofficial client. It is not affiliated with, endorsed by, or supported by Telecom
-> Egypt. Your sign-in goes to WE's own website, and everything the app shows is what that website
-> already shows you.
+```
+Modern-My-We/
+├── app/
+│   ├── build.gradle.kts          app module, SDK levels and signing
+│   ├── proguard-rules.pro        release shrinking rules
+│   └── src/main/
+│       ├── java/com/stardust/    app code
+│       └── res/                  layouts, drawables, launcher icon layers
+├── docs/screenshots/             the screenshots above, and the icon
+├── gradle/                       version catalog and wrapper
+├── tools/                        capture and comparison scripts
+├── build.gradle.kts              root build file
+└── settings.gradle.kts           module list
+```
+
+## Branches and releases
+
+`main` is the only branch, and every change lands on it. Releases are cut from `main` as signed APKs published on the [releases page](https://github.com/Star-Dust-0/Modern-My-We/releases), and the notes for each one live in `RELEASE_NOTES.md`, not in this file.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
+
+<div align="center">
+
+*My WE is an unofficial client. It is not affiliated with, endorsed by, or supported by Telecom Egypt.*
+
+**brought to you by [Instinct](https://instinct.com)**
+
+</div>

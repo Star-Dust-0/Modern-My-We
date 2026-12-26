@@ -4,55 +4,56 @@
 
 <h1 align="center">My WE</h1>
 
-<p align="center">خطك في WE، في تطبيق أصلي نضيف: الباقة والمتبقي، والشحن والإضافات، مقروءة من حسابك نفسه.</p>
+<p align="center">Your WE line, in a clean native app: balance, plan and remaining units, recharges and add-ons, read straight from your own account.</p>
 
 <p align="center">
-  <a href="https://github.com/Star-Dust-0/Modern-My-We/releases/latest"><b>نزّل أحدث إصدار</b></a>
+  <a href="https://github.com/Star-Dust-0/Modern-My-We/releases/latest"><b>Download the latest version</b></a>
 </p>
 
 ---
 
-My WE تطبيق أندرويد أصلي لخط WE (المصرية للاتصالات). بيسجّل الدخول على البوابة بنفس طريقة الموقع،
-وبيقرأ اللي البوابة نفسها بترجعه، وبيعرضه في واجهة سريعة وهادية بهوية WE البنفسجية،
-ووضع غامق OLED، ودعم كامل للعربي. كلمة سرك عمرها ما بتسيب الموبايل
-غير لـWE، ومش محفوظة إلا مشفّرة ورا بصمتك لو انت طلبت كده.
+My WE is a native Android app for a WE (Telecom Egypt) line. It signs in to the portal the same way the
+website does, reads what the portal itself sends back, and draws it in a fast, quiet interface with the
+WE purple identity, an OLED dark theme and full Arabic support. Your password never leaves the phone
+except to WE, and it is stored encrypted behind your fingerprint only if you ask it to be.
 
-## المميزات
+## Features
 
 | | |
 | --- | --- |
-| **كل حاجة في نظرة** | باقتك، والمبلغ المتبقي بشريط تقدم، وتاريخ التجديد، والرصيد، والخدمات السريعة، في شاشة رئيسية واحدة. |
-| **الباقة والاستهلاك** | كل تبويب استهلاك البوابة بتبلّغ عنه، بالمتبقي والمستخدم وتاريخ الانتهاء، مع الإضافات النشطة. |
-| **الشحن** | سجل الشحن كامل بإجماليه، وعدد عمليات الشحن، وتاريخ آخر واحدة. |
-| **خطوطك** | كل خط في الحساب، بمفتاح بيفتح منتقي الخطوط بتاع البوابة نفسه. |
-| **قفل بالبصمة** | تسجيل الدخول المحفوظ مختوم بمفتاح Android Keystore محتاج بصمتك، وبيتمسح لو البصمات اتغيرت. |
-| **فاتح وغامق وعربي** | تصميم WE البنفسجي في وضع فاتح ووضع غامق OLED، بالعربي والإنجليزي، من اليمين لليسار ومن اليسار لليمين. |
-| **خصوصية بالتصميم** | بيحمّل عناوين WE بس، والكوكيز من طرف تالت مقفولة، والتطبيق بيقرأ الحساب من غير ما يغيّر فيه حاجة. |
+| **Everything at a glance** | Your plan, the remaining amount with a progress bar, the renewal date, the balance and the quick services, on one home screen. |
+| **Plan and usage** | Every consumption tab the portal reports, with what is left, what is used and when it expires, plus the active add-ons. |
+| **Recharges** | The full recharge history with its total, the number of recharges and the date of the last one. |
+| **Your lines** | Every line on the account, with a switch that opens the portal's own line picker. |
+| **Fingerprint lock** | The saved sign-in is sealed with an Android Keystore key that needs your fingerprint and is dropped when your fingerprints change. |
+| **Light, dark and Arabic** | The WE purple design in a light theme and an OLED black dark theme, in Arabic and English, right to left and left to right. |
+| **Private by design** | Only WE's own addresses are loaded, third-party cookies are off, and the app reads the account without changing anything in it. |
 
-## الشاشات
+## Screens
 
-| الرئيسية | الرئيسية، غامق | الباقة |
+| Home | Home, dark | Plan |
 | --- | --- | --- |
-| ![الرئيسية](docs/screenshots/home.png) | ![الرئيسية في الوضع الغامق](docs/screenshots/home_dark.png) | ![الباقة](docs/screenshots/usage.png) |
+| ![Home](docs/screenshots/home.png) | ![Home in dark](docs/screenshots/home_dark.png) | ![Plan](docs/screenshots/usage.png) |
 
-| التقارير | المزيد | تسجيل الدخول، عربي |
+| Reports | More | Sign in, Arabic |
 | --- | --- | --- |
-| ![التقارير](docs/screenshots/recharges.png) | ![المزيد](docs/screenshots/account.png) | ![تسجيل الدخول بالعربي](docs/screenshots/login_ar.png) |
+| ![Reports](docs/screenshots/recharges.png) | ![More](docs/screenshots/account.png) | ![Sign in in Arabic](docs/screenshots/login_ar.png) |
 
-| التحقق | التحقق، غامق |
+| Verification | Verification, dark |
 | --- | --- |
-| ![التحقق](docs/screenshots/verification.png) | ![التحقق في الوضع الغامق](docs/screenshots/verification_dark.png) |
+| ![Verification](docs/screenshots/verification.png) | ![Verification in dark](docs/screenshots/verification_dark.png) |
 
-## التحميل
+## Download
 
-ملف APK الموقّع موجود في [صفحة الإصدارات](https://github.com/Star-Dust-0/Modern-My-We/releases/latest).
-افتحه على الموبايل لتثبيته. يحتاج أندرويد 8.0 أو أحدث.
+The signed APK is on the [releases page](https://github.com/Star-Dust-0/Modern-My-We/releases/latest).
+Open it on the phone to install. Android 8.0 or newer.
 
-## عن التطبيق
+## About
 
-**المطوّر:** محمد النجار
+**Developer:** محمد النجار
 
 **Brought to you by [Instinct](https://instinct.com).**
 
-> My WE عميل غير رسمي. مش تابع للمصرية للاتصالات ولا معتمد ولا مدعوم منها. تسجيل دخولك بيروح
-> لموقع WE نفسه، وكل اللي التطبيق بيعرضه هو اللي الموقع أصلاً بيعرضه لك.
+> My WE is an unofficial client. It is not affiliated with, endorsed by, or supported by Telecom
+> Egypt. Your sign-in goes to WE's own website, and everything the app shows is what that website
+> already shows you.

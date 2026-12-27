@@ -899,12 +899,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private companion object {
         /** The release the update sheet draws in the captured screens; no network is touched. */
         val DEMO_UPDATE = UpdateState.Available(
-            latestVersion = "2.0.0",
-            currentVersion = "1.3.0",
-            releaseNotes = "\u2022 Modern Android glassmorphic redesign\n\u2022 Informative dashboard with all-quota glance & recharge analytics\n\u2022 Fluid spring animations & frosted glass navigation\n\u2022 Bug fixes and performance optimizations",
-            apkUrl = AppUpdater.ALLOWED_APK_PREFIX + "v2.0.0/MyWE-2.0.0.apk",
-            apkName = "MyWE-2.0.0.apk",
-            apkSizeBytes = 3_100_000L,
+            latestVersion = "2.1.0",
+            currentVersion = "2.0.0",
+            releaseNotes = "\u2022 Calm neutral + WE purple Material 3 redesign\n\u2022 Segmented quota switcher and unified all-quotas overview\n\u2022 Clean tabular typography with zero visual clutter\n\u2022 Smooth floating navigation pill and crisp dark tonal surfaces",
+            apkUrl = AppUpdater.ALLOWED_APK_PREFIX + "v2.1.0/MyWE-2.1.0.apk",
+            apkName = "MyWE-2.1.0.apk",
+            apkSizeBytes = 2_200_000L,
             releasePageUrl = AppUpdater.RELEASES_URL,
         )
 

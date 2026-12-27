@@ -1,8 +1,5 @@
 package com.stardust.modernmywe.ui
 
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,15 +24,9 @@ import androidx.compose.material.pullrefresh.PullRefreshIndicator
 import androidx.compose.material.pullrefresh.pullRefresh
 import androidx.compose.material.pullrefresh.rememberPullRefreshState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -47,10 +38,7 @@ import com.stardust.modernmywe.R
 import com.stardust.modernmywe.data.LineData
 import com.stardust.modernmywe.data.Recharge
 
-/**
- * Reports & recharges tab: hero glass summary with total, average, count, visual bar chart of
- * recent activity, full transaction timeline, and recharge action.
- */
+/** Reports & recharges tab: clean total + average summary, crisp minimal bar chart, and transaction list. */
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
 fun RechargesScreen(
@@ -65,16 +53,15 @@ fun RechargesScreen(
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Body(stringResource(R.string.reports_title), 28f, c.ink, FontWeight.ExtraBold, Modifier.weight(1f))
+            Body(stringResource(R.string.reports_title), 26f, c.ink, FontWeight.Bold, Modifier.weight(1f))
             Clickable(
                 onClick = onRefresh,
-                scaleOnPress = true,
                 modifier = Modifier
                     .size(44.dp)
-                    .glassIconSurface(CircleShape)
+                    .headerIconSurface(CircleShape)
                     .semantics { contentDescription = refreshLabel },
             ) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -89,14 +76,14 @@ fun RechargesScreen(
         }
         Box(Modifier.fillMaxSize().pullRefresh(pull)) {
             Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             ) {
                 Spacer(Modifier.height(6.dp))
                 if (d.recharges.isEmpty() && refreshing) {
                     InfoCard(null) {
-                        Box(Modifier.width(160.dp).height(34.dp).shimmer(RoundedCornerShape(10.dp)))
+                        Box(Modifier.width(150.dp).height(32.dp).shimmer(RoundedCornerShape(10.dp)))
                         Spacer(Modifier.height(12.dp))
-                        Box(Modifier.fillMaxWidth().height(10.dp).shimmer(PillShape))
+                        Box(Modifier.fillMaxWidth().height(8.dp).shimmer(PillShape))
                     }
                     Spacer(Modifier.height(CardGap))
                     InfoCard(null) {
@@ -110,64 +97,47 @@ fun RechargesScreen(
                 } else {
                     val total = d.recharges.sumOf { it.amountEgp }
                     val avg = total / d.recharges.size
-                    StaggeredEnter(0) {
-                        Column(Modifier.fillMaxWidth().glassHeroCard(CardShape).padding(20.dp)) {
-                            Row(
-                                Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Body(stringResource(R.string.recharge_summary_title), 13f, c.sec, FontWeight.SemiBold)
-                                Pill(stringResource(R.string.recharge_count, d.recharges.size), c.primarySoft, c.primarySoftInk)
-                            }
-                            Spacer(Modifier.height(8.dp))
-                            Row(verticalAlignment = Alignment.Bottom) {
-                                Body(fmtMoney(total), 34f, c.ink, FontWeight.ExtraBold)
-                                Spacer(Modifier.width(6.dp))
-                                Body(
-                                    stringResource(R.string.currency_egp),
-                                    14.5f,
-                                    c.primarySoftInk,
-                                    FontWeight.Bold,
-                                    Modifier.padding(bottom = 5.dp),
-                                )
-                            }
-                            Spacer(Modifier.height(10.dp))
-                            Row(
-                                Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Pill(
-                                    stringResource(R.string.recharge_avg, fmtMoney(avg)),
-                                    c.fieldBg,
-                                    c.sec,
-                                    maxWidth = 180.dp,
-                                )
-                                d.recharges.firstOrNull()?.let {
-                                    Body(fmtDayYear(it.atMillis), 12f, c.ter, FontWeight.Medium)
-                                }
-                            }
+                    Column(Modifier.fillMaxWidth().surfaceCard(CardShape).padding(18.dp)) {
+                        Body(stringResource(R.string.recharge_summary_title), 13f, c.sec, FontWeight.Medium)
+                        Spacer(Modifier.height(6.dp))
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            Body(fmtMoney(total), 32f, c.ink, FontWeight.Bold, tabular = true)
+                            Spacer(Modifier.width(6.dp))
+                            Body(
+                                stringResource(R.string.currency_egp),
+                                14f,
+                                c.sec,
+                                FontWeight.Medium,
+                                Modifier.padding(bottom = 5.dp),
+                            )
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Body(
+                            stringResource(R.string.recharge_count, d.recharges.size) +
+                                "  \u00B7  " + stringResource(R.string.recharge_avg, fmtMoney(avg)),
+                            12.5f,
+                            c.sec,
+                            tabular = true,
+                        )
 
-                            if (d.recharges.size >= 2) {
-                                Spacer(Modifier.height(18.dp))
-                                RechargeBarChart(d.recharges.take(7).reversed())
-                            }
+                        if (d.recharges.size >= 2) {
+                            Spacer(Modifier.height(16.dp))
+                            Box(Modifier.fillMaxWidth().height(1.dp).background(c.divider))
+                            Spacer(Modifier.height(14.dp))
+                            RechargeBarChart(d.recharges.take(7).reversed())
                         }
                     }
                     Spacer(Modifier.height(CardGap))
-                    StaggeredEnter(1) {
-                        RechargesCard(d, limit = Int.MAX_VALUE, title = stringResource(R.string.recent_transactions))
-                    }
+                    RechargesCard(d, limit = Int.MAX_VALUE, title = stringResource(R.string.recent_transactions))
                 }
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(18.dp))
                 PillButton(
                     text = stringResource(R.string.recharge_via_site),
                     onClick = onRecharge,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 SiteNote(stringResource(R.string.recharge_site_note))
-                Spacer(Modifier.height(124.dp))
+                Spacer(Modifier.height(112.dp))
             }
             PullRefreshIndicator(
                 refreshing = refreshing,
@@ -180,68 +150,44 @@ fun RechargesScreen(
     }
 }
 
-/**
- * Compact animated vertical bar chart visualizing the most recent recharges in chronological order
- * so spending patterns are readable at a single glance.
- */
+/** Clean vertical bar chart directly on the card surface — solid WE purple for latest, muted track-purple for earlier. */
 @Composable
 private fun RechargeBarChart(items: List<Recharge>) {
     val c = appColors()
     val maxAmount = items.maxOfOrNull { it.amountEgp }?.coerceAtLeast(1.0) ?: 1.0
-    var grown by remember(items) { mutableStateOf(false) }
-    LaunchedEffect(items) { grown = true }
-
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(c.fieldBg.copy(alpha = 0.65f))
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+    Row(
+        Modifier.fillMaxWidth().height(84.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.Bottom,
     ) {
-        Body(stringResource(R.string.recharge_chart_title), 11.5f, c.sec, FontWeight.SemiBold)
-        Spacer(Modifier.height(10.dp))
-        Row(
-            Modifier.fillMaxWidth().height(92.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.Bottom,
-        ) {
-            items.forEachIndexed { idx, r ->
-                val target = (r.amountEgp / maxAmount).toFloat().coerceIn(0.16f, 1f)
-                val barFrac by animateFloatAsState(
-                    targetValue = if (grown) target else 0f,
-                    animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessLow),
-                    label = "rechargeBar$idx",
+        items.forEachIndexed { idx, r ->
+            val frac = (r.amountEgp / maxAmount).toFloat().coerceIn(0.16f, 1f)
+            val latest = idx == items.lastIndex
+            Column(
+                Modifier.weight(1f).fillMaxHeight(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Bottom,
+            ) {
+                Body(
+                    fmtNum(r.amountEgp),
+                    11f,
+                    if (latest) c.accent else c.sec,
+                    if (latest) FontWeight.SemiBold else FontWeight.Medium,
+                    maxLines = 1,
+                    tabular = true,
                 )
-                val latest = idx == items.lastIndex
-                val brush = if (latest) {
-                    Brush.verticalGradient(listOf(c.primaryGlow, c.primary))
-                } else {
-                    Brush.verticalGradient(listOf(c.primary.copy(alpha = 0.55f), c.primary.copy(alpha = 0.28f)))
-                }
-                Column(
-                    Modifier.weight(1f).fillMaxHeight(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Bottom,
-                ) {
-                    Body(fmtNum(r.amountEgp), 10.5f, if (latest) c.primarySoftInk else c.sec, FontWeight.Bold, maxLines = 1)
-                    Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(4.dp))
+                Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.BottomCenter) {
                     Box(
                         Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        contentAlignment = Alignment.BottomCenter,
-                    ) {
-                        Box(
-                            Modifier
-                                .fillMaxWidth(0.62f)
-                                .fillMaxHeight(barFrac)
-                                .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 4.dp, bottomEnd = 4.dp))
-                                .background(brush),
-                        )
-                    }
-                    Spacer(Modifier.height(5.dp))
-                    Body(fmtDay(r.atMillis), 10f, c.ter, align = TextAlign.Center, maxLines = 1)
+                            .fillMaxWidth(0.55f)
+                            .fillMaxHeight(frac)
+                            .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 2.dp, bottomEnd = 2.dp))
+                            .background(if (latest) c.accent else c.primarySoft),
+                    )
                 }
+                Spacer(Modifier.height(5.dp))
+                Body(fmtDay(r.atMillis), 10.5f, c.ter, align = TextAlign.Center, maxLines = 1)
             }
         }
     }

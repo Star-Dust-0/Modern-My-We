@@ -1,9 +1,7 @@
 package com.stardust.modernmywe.ui
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -28,9 +26,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -41,8 +36,8 @@ import androidx.compose.ui.unit.dp
 import com.stardust.modernmywe.R
 
 /**
- * Floating frosted-glass pill navigation dock with a spring-animated sliding liquid-glass capsule
- * behind the active destination. Mirrors automatically in Arabic right-to-left layout.
+ * Clean floating Android navigation pill: translucent neutral surface, 1 dp hairline border,
+ * and a spring-sliding soft WE purple active capsule. Mirrors automatically in Arabic RTL.
  */
 @Composable
 fun BottomPill(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
@@ -56,59 +51,33 @@ fun BottomPill(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modi
         stringResource(R.string.tab_account),
     )
     val glyphs = listOf(Oui.home, Oui.speed, Oui.document, Oui.more)
-    val dockFill = Brush.verticalGradient(
-        listOf(
-            c.navBg,
-            c.navBg.copy(alpha = if (dark) 0.94f else 0.96f),
-        ),
-    )
-    val dockRim = Brush.linearGradient(
-        listOf(
-            c.navBorder,
-            c.glassBorderBottom,
-        ),
-    )
-    val indicatorFill = Brush.linearGradient(
-        listOf(
-            c.primarySoft,
-            c.primary.copy(alpha = if (dark) 0.30f else 0.14f),
-        ),
-    )
-    val indicatorRim = Brush.linearGradient(
-        listOf(
-            c.glassBorderTop.copy(alpha = if (dark) 0.35f else 0.85f),
-            c.primaryGlow.copy(alpha = if (dark) 0.25f else 0.18f),
-        ),
-    )
 
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
-            .height(68.dp)
-            .cardShadow(shape)
+            .height(64.dp)
+            .floatingShadow(shape, dark)
             .clip(shape)
-            .background(dockFill, shape)
-            .border(1.dp, dockRim, shape)
-            .padding(horizontal = 6.dp, vertical = 6.dp),
+            .background(c.navBg, shape)
+            .border(1.dp, c.navBorder, shape)
+            .padding(horizontal = 5.dp, vertical = 5.dp),
     ) {
         val safeSelected = selected.coerceIn(0, 3)
         val slotWidth = maxWidth / 4f
         val indicatorOffset by animateDpAsState(
             targetValue = slotWidth * safeSelected,
-            animationSpec = spring(dampingRatio = 0.80f, stiffness = 420f),
+            animationSpec = spring(dampingRatio = 0.86f, stiffness = 460f),
             label = "navPillSlide",
         )
 
-        // Sliding liquid-glass indicator capsule
         Box(
             Modifier
                 .offset(x = indicatorOffset)
                 .width(slotWidth)
                 .fillMaxHeight()
                 .clip(PillShape)
-                .background(indicatorFill, PillShape)
-                .border(0.9.dp, indicatorRim, PillShape),
+                .background(c.primarySoft),
         )
 
         Row(
@@ -119,13 +88,8 @@ fun BottomPill(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modi
                 val active = i == safeSelected
                 val ink by animateColorAsState(
                     targetValue = if (active) c.primarySoftInk else c.sec,
-                    animationSpec = tween(200),
+                    animationSpec = tween(180),
                     label = "navInk",
-                )
-                val iconScale by animateFloatAsState(
-                    targetValue = if (active) 1.08f else 0.96f,
-                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = 480f),
-                    label = "navIconScale",
                 )
                 Box(
                     Modifier
@@ -152,16 +116,14 @@ fun BottomPill(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modi
                                 painterResource(glyphs[i]),
                                 contentDescription = null,
                                 tint = ink,
-                                modifier = Modifier
-                                    .size(22.dp)
-                                    .graphicsLayer { scaleX = iconScale; scaleY = iconScale },
+                                modifier = Modifier.size(21.dp),
                             )
                             Spacer(Modifier.height(2.dp))
                             Body(
                                 labels[i],
                                 11f,
                                 ink,
-                                if (active) FontWeight.Bold else FontWeight.Medium,
+                                if (active) FontWeight.SemiBold else FontWeight.Medium,
                                 maxLines = 1,
                             )
                         }

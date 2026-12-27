@@ -7,25 +7,25 @@
 **Your WE line, in a clean native app.**
 
 ![Platform](https://img.shields.io/badge/platform-Android%208.0%2B-green)
-![Version](https://img.shields.io/badge/version-2.0.0-orange)
+![Version](https://img.shields.io/badge/version-2.1.0-orange)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
 [Download](https://github.com/Star-Dust-0/Modern-My-We/releases/latest) · [Features](#features) · [Screenshots](#screenshots) · [Install](#download-and-install)
 
 </div>
 
-My WE is a native Android app for a WE (Telecom Egypt) line. It signs in to the portal the same way the website does, reads what the portal itself sends back, and draws it in a modern frosted-glass Android dashboard with the WE purple identity, fluid spring animations, an OLED dark theme and full Arabic support. Your password never leaves the phone except to WE, and it is stored encrypted behind your fingerprint only if you ask it to be.
+My WE is a native Android app for a WE (Telecom Egypt) line. It signs in to the portal the same way the website does, reads what the portal itself sends back, and draws it in a calm, neutral Android interface anchored by WE purple, crisp tabular typography, tonal dark surfaces and full Arabic support. Your password never leaves the phone except to WE, and it is stored encrypted behind your fingerprint only if you ask it to be.
 
 ## Features
 
 | Feature | What it does |
 | --- | --- |
-| **Informative glass dashboard** | Your plan, luminous radial quota gauge, daily pace budget, all-quotas at-a-glance strip, balance with last recharge, bill due alerts and quick services on one frosted-glass home screen. |
-| **Plan and usage analytics** | Plan overview banner plus detailed 3-metric consumption cards (Used, Total, Daily pace) for every quota tab, alongside active add-ons. |
-| **Recharges & activity chart** | Full recharge history with total, count, average per recharge and an animated bar chart of recent activity. |
+| **Calm, informative dashboard** | Your plan with a segmented quota switcher, precision radial gauge, daily pace budget, unified all-quotas overview, balance with last recharge, bill due and quick services on one clean screen. |
+| **Plan and usage analytics** | Detailed 3-metric consumption cards (Used, Total, Daily pace) for every quota tab, alongside active add-ons. |
+| **Recharges & activity chart** | Full recharge history with total, count, average per recharge and a clean bar chart of recent activity. |
 | **Your lines & saved accounts** | Every line on the account plus multiple saved lines behind one fingerprint lock, with instant switching. |
 | **Fingerprint lock** | Saved sign-ins are sealed with an Android Keystore AES-256-GCM key that requires your fingerprint and wipes automatically if enrolled fingerprints change. |
-| **Light, OLED dark & Arabic** | Modern glassmorphic WE purple design in light and OLED dark themes, in Arabic and English, with full RTL support and smooth animations. |
+| **Light, dark & Arabic** | Neutral-first Material 3 surfaces with restrained WE purple accents in light and tonal dark themes, in Arabic and English, with full RTL support. |
 | **Private by design** | Only WE's own addresses are loaded, third-party cookies are off, and the app reads the account without changing anything in it. |
 
 ## Screenshots
@@ -44,7 +44,7 @@ My WE is a native Android app for a WE (Telecom Egypt) line. It signs in to the 
 
 ## Download and install
 
-The current version is **2.0.0**. Get the signed APK from the [latest release](https://github.com/Star-Dust-0/Modern-My-We/releases/latest):
+The current version is **2.1.0**. Get the signed APK from the [latest release](https://github.com/Star-Dust-0/Modern-My-We/releases/latest):
 
 1. Download the APK.
 2. Open it on the phone.

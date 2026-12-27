@@ -54,6 +54,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -65,11 +66,6 @@ import com.stardust.modernmywe.applySystemBars
 import com.stardust.modernmywe.portal.PortalHooks
 import com.stardust.modernmywe.update.UpdateState
 
-/**
- * Root composition: collects lifecycle-aware UI state from [AppViewModel], hosts the hidden
- * WebView portal session, paints the ambient WE glass backdrop, and coordinates all tabs and
- * modal glass sheets.
- */
 @Composable
 fun App(launch: Launch) {
     val vm: AppViewModel = viewModel()
@@ -148,16 +144,13 @@ private fun AppContent(launch: Launch, dark: Boolean, vm: AppViewModel, s: AppUi
                 )
                 if (s.siteLoading) {
                     LinearProgressIndicator(
-                        modifier = Modifier.fillMaxWidth().height(2.5.dp),
-                        color = c.primary,
+                        modifier = Modifier.fillMaxWidth().height(2.dp),
+                        color = c.accent,
                         backgroundColor = c.divider,
                     )
                 }
             }
         } else {
-            // Living ambient WE violet aura behind all frosted glass surfaces.
-            AmbientBackdrop()
-
             val data = s.lineData
             when {
                 s.phase == AppPhase.Ready && data != null -> {
@@ -167,9 +160,9 @@ private fun AppContent(launch: Launch, dark: Boolean, vm: AppViewModel, s: AppUi
                             targetState = s.tab,
                             transitionSpec = {
                                 val dir = (if (targetState > initialState) 1 else -1) * rtlSign
-                                val anim = tween<androidx.compose.ui.unit.IntOffset>(250, easing = FastOutSlowInEasing)
-                                (slideInHorizontally(anim) { it * dir / 5 } + fadeIn(tween(220))) togetherWith
-                                    (slideOutHorizontally(anim) { -it * dir / 5 } + fadeOut(tween(150))) using
+                                val anim = tween<IntOffset>(220, easing = FastOutSlowInEasing)
+                                (slideInHorizontally(anim) { it * dir / 6 } + fadeIn(tween(180))) togetherWith
+                                    (slideOutHorizontally(anim) { -it * dir / 6 } + fadeOut(tween(130))) using
                                     SizeTransform(clip = false)
                             },
                             label = "tabs",
@@ -233,7 +226,6 @@ private fun AppContent(launch: Launch, dark: Boolean, vm: AppViewModel, s: AppUi
                             }
                         }
 
-                        // Soft fade scrim beneath the floating frosted glass dock
                         Box(
                             Modifier
                                 .align(Alignment.BottomCenter)
@@ -241,12 +233,12 @@ private fun AppContent(launch: Launch, dark: Boolean, vm: AppViewModel, s: AppUi
                                 .background(
                                     Brush.verticalGradient(
                                         0f to Color.Transparent,
-                                        0.42f to c.bg.copy(alpha = 0.88f),
-                                        1f to c.bg.copy(alpha = 0.98f),
+                                        0.45f to c.bg.copy(alpha = 0.90f),
+                                        1f to c.bg,
                                     ),
                                 )
                                 .navigationBarsPadding()
-                                .padding(top = 22.dp, bottom = 12.dp),
+                                .padding(top = 18.dp, bottom = 12.dp),
                         ) {
                             BottomPill(s.tab, { vm.selectTab(it) })
                         }
@@ -350,7 +342,6 @@ private fun AppContent(launch: Launch, dark: Boolean, vm: AppViewModel, s: AppUi
     }
 }
 
-/** The frosted bar over the embedded portal: close, HTTPS host pill, and reload/finish switch. */
 @Composable
 private fun SiteBar(
     onClose: () -> Unit,
@@ -375,10 +366,9 @@ private fun SiteBar(
     ) {
         Clickable(
             onClick = onClose,
-            scaleOnPress = true,
             modifier = Modifier
                 .size(42.dp)
-                .glassIconSurface(CircleShape)
+                .headerIconSurface(CircleShape)
                 .semantics { contentDescription = closeLabel },
         ) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -410,7 +400,6 @@ private fun SiteBar(
         }
         Clickable(
             onClick = if (switching) onSwitchDone else onReload,
-            scaleOnPress = true,
             modifier = if (switching) {
                 Modifier
                     .defaultMinSize(minHeight = 42.dp)
@@ -422,7 +411,7 @@ private fun SiteBar(
             } else {
                 Modifier
                     .size(42.dp)
-                    .glassIconSurface(CircleShape)
+                    .headerIconSurface(CircleShape)
                     .semantics { contentDescription = reloadLabel }
             },
         ) {

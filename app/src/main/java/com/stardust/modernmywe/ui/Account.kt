@@ -52,10 +52,7 @@ import com.stardust.modernmywe.portal.LineKind
 import com.stardust.modernmywe.portal.ServiceNumbers
 import com.stardust.modernmywe.security.SavedAccountMeta
 
-/**
- * The More tab: pinned glass header with pull-to-refresh, account summary card, three frosted
- * grouped menus, and animated glass bottom sheets.
- */
+/** The More tab: pinned header, pull-to-refresh, account row, three grouped menus, and modal sheets. */
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
 fun AccountScreen(
@@ -86,16 +83,15 @@ fun AccountScreen(
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Body(stringResource(R.string.tab_account), 30f, c.ink, FontWeight.ExtraBold, Modifier.weight(1f))
+            Body(stringResource(R.string.tab_account), 28f, c.ink, FontWeight.Bold, Modifier.weight(1f))
             Clickable(
                 onClick = onRefresh,
-                scaleOnPress = true,
                 modifier = Modifier
                     .size(44.dp)
-                    .glassIconSurface(CircleShape)
+                    .headerIconSurface(CircleShape)
                     .semantics { contentDescription = refreshLabel },
             ) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -110,114 +106,106 @@ fun AccountScreen(
         }
         Box(Modifier.fillMaxSize().pullRefresh(pull)) {
             Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             ) {
                 Spacer(Modifier.height(6.dp))
-                StaggeredEnter(0) {
-                    AccountSummaryCard(d) { if (d.lines.size > 1) onSheet(AppSheet.Line) else onOpenSite() }
-                }
+                AccountSummaryCard(d) { if (d.lines.size > 1) onSheet(AppSheet.Line) else onOpenSite() }
                 Spacer(Modifier.height(18.dp))
-                StaggeredEnter(1) {
-                    GroupedMenuCard(
-                        stringResource(R.string.group_lines),
-                        listOf(
-                            MenuRow(
-                                title = stringResource(R.string.switch_line),
-                                glyph = Oui.phone,
-                                subtitle = if (d.lines.size > 1) stringResource(R.string.account_lines) else d.number,
-                                onClick = { if (d.lines.size > 1) onSheet(AppSheet.Line) else onOpenSite() },
-                            ),
-                            MenuRow(
-                                title = stringResource(R.string.manage_on_site),
-                                glyph = Oui.settings,
-                                onClick = onOpenSite,
-                            ),
-                            MenuRow(
-                                title = stringResource(R.string.branch_locator),
-                                glyph = Oui.location,
-                                onClick = onBranch,
-                            ),
+                GroupedMenuCard(
+                    stringResource(R.string.group_lines),
+                    listOf(
+                        MenuRow(
+                            title = stringResource(R.string.switch_line),
+                            glyph = Oui.phone,
+                            subtitle = if (d.lines.size > 1) stringResource(R.string.account_lines) else d.number,
+                            onClick = { if (d.lines.size > 1) onSheet(AppSheet.Line) else onOpenSite() },
                         ),
-                    )
-                }
-                Spacer(Modifier.height(16.dp))
-                StaggeredEnter(2) {
-                    GroupedMenuCard(
-                        stringResource(R.string.group_payments),
-                        listOf(
-                            MenuRow(
-                                title = stringResource(R.string.recharge_details),
-                                glyph = Oui.document,
-                                onClick = onRechargeLog,
-                            ),
-                            MenuRow(
-                                title = stringResource(R.string.recharge_on_site),
-                                glyph = Oui.card,
-                                onClick = onRechargeOnSite,
-                            ),
+                        MenuRow(
+                            title = stringResource(R.string.manage_on_site),
+                            glyph = Oui.settings,
+                            onClick = onOpenSite,
                         ),
-                    )
-                }
+                        MenuRow(
+                            title = stringResource(R.string.branch_locator),
+                            glyph = Oui.location,
+                            onClick = onBranch,
+                        ),
+                    ),
+                )
                 Spacer(Modifier.height(16.dp))
-                StaggeredEnter(3) {
-                    GroupedMenuCard(
-                        stringResource(R.string.group_app),
-                        listOf(
-                            MenuRow(
-                                title = stringResource(R.string.saved_accounts_title),
-                                glyph = Oui.contact,
-                                subtitle = if (savedAccounts.isEmpty()) {
-                                    stringResource(R.string.saved_accounts_none)
-                                } else {
-                                    stringResource(R.string.saved_accounts_count, savedAccounts.size)
+                GroupedMenuCard(
+                    stringResource(R.string.group_payments),
+                    listOf(
+                        MenuRow(
+                            title = stringResource(R.string.recharge_details),
+                            glyph = Oui.document,
+                            onClick = onRechargeLog,
+                        ),
+                        MenuRow(
+                            title = stringResource(R.string.recharge_on_site),
+                            glyph = Oui.card,
+                            onClick = onRechargeOnSite,
+                        ),
+                    ),
+                )
+                Spacer(Modifier.height(16.dp))
+                GroupedMenuCard(
+                    stringResource(R.string.group_app),
+                    listOf(
+                        MenuRow(
+                            title = stringResource(R.string.saved_accounts_title),
+                            glyph = Oui.contact,
+                            subtitle = if (savedAccounts.isEmpty()) {
+                                stringResource(R.string.saved_accounts_none)
+                            } else {
+                                stringResource(R.string.saved_accounts_count, savedAccounts.size)
+                            },
+                            onClick = { onSheet(AppSheet.SavedAccounts) },
+                        ),
+                        MenuRow(
+                            title = stringResource(R.string.biometric_lock),
+                            glyph = Oui.lock,
+                            subtitle = stringResource(if (hasSavedCreds) R.string.account_lock_on else R.string.account_lock_off),
+                            onClick = onBiometric,
+                        ),
+                        MenuRow(
+                            title = stringResource(R.string.appearance),
+                            glyph = Oui.settings,
+                            trailing = stringResource(
+                                when (themeMode) {
+                                    ThemeMode.SYSTEM -> R.string.theme_system
+                                    ThemeMode.LIGHT -> R.string.theme_light
+                                    ThemeMode.DARK -> R.string.theme_dark
                                 },
-                                onClick = { onSheet(AppSheet.SavedAccounts) },
                             ),
-                            MenuRow(
-                                title = stringResource(R.string.biometric_lock),
-                                glyph = Oui.lock,
-                                subtitle = stringResource(if (hasSavedCreds) R.string.account_lock_on else R.string.account_lock_off),
-                                onClick = onBiometric,
-                            ),
-                            MenuRow(
-                                title = stringResource(R.string.appearance),
-                                glyph = Oui.settings,
-                                trailing = stringResource(
-                                    when (themeMode) {
-                                        ThemeMode.SYSTEM -> R.string.theme_system
-                                        ThemeMode.LIGHT -> R.string.theme_light
-                                        ThemeMode.DARK -> R.string.theme_dark
-                                    },
-                                ),
-                                onClick = { onSheet(AppSheet.Theme) },
-                            ),
-                            MenuRow(
-                                title = stringResource(R.string.refresh_line_data),
-                                glyph = Oui.refresh,
-                                onClick = onRefresh,
-                            ),
-                            MenuRow(
-                                title = stringResource(R.string.app_update),
-                                glyph = Oui.arrowDown,
-                                subtitle = updateAvailable ?: stringResource(R.string.app_update_subtitle),
-                                onClick = onOpenUpdate,
-                            ),
-                            MenuRow(
-                                title = stringResource(R.string.version),
-                                glyph = Oui.info,
-                                trailing = BuildConfig.VERSION_NAME,
-                                onClick = onOpenAbout,
-                            ),
-                            MenuRow(
-                                title = stringResource(R.string.sign_out),
-                                glyph = Oui.close,
-                                danger = true,
-                                onClick = { onSheet(AppSheet.SignOut) },
-                            ),
+                            onClick = { onSheet(AppSheet.Theme) },
                         ),
-                    )
-                }
-                Spacer(Modifier.height(116.dp))
+                        MenuRow(
+                            title = stringResource(R.string.refresh_line_data),
+                            glyph = Oui.refresh,
+                            onClick = onRefresh,
+                        ),
+                        MenuRow(
+                            title = stringResource(R.string.app_update),
+                            glyph = Oui.arrowDown,
+                            subtitle = updateAvailable ?: stringResource(R.string.app_update_subtitle),
+                            onClick = onOpenUpdate,
+                        ),
+                        MenuRow(
+                            title = stringResource(R.string.version),
+                            glyph = Oui.info,
+                            trailing = BuildConfig.VERSION_NAME,
+                            onClick = onOpenAbout,
+                        ),
+                        MenuRow(
+                            title = stringResource(R.string.sign_out),
+                            glyph = Oui.close,
+                            danger = true,
+                            onClick = { onSheet(AppSheet.SignOut) },
+                        ),
+                    ),
+                )
+                Spacer(Modifier.height(108.dp))
             }
             PullRefreshIndicator(
                 refreshing = refreshing,
@@ -254,7 +242,6 @@ fun AccountScreen(
     }
 }
 
-/** The account's own lines in a frosted glass bottom sheet. */
 @Composable
 private fun LineSheet(
     lines: List<com.stardust.modernmywe.data.LineRef>,
@@ -264,7 +251,7 @@ private fun LineSheet(
     onDismiss: () -> Unit,
 ) {
     val c = appColors()
-    GlassBottomSheet(
+    AppBottomSheet(
         title = stringResource(R.string.line_picker_title),
         onDismiss = onDismiss,
         horizontalPadding = 0.dp,
@@ -277,25 +264,19 @@ private fun LineSheet(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     val mobile = ServiceNumbers.kind(l.number) == LineKind.Mobile
-                    Box(
-                        Modifier.size(38.dp).clip(RoundedCornerShape(12.dp))
-                            .background(if (current) c.primarySoft else c.fieldBg),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            painterResource(if (mobile) Oui.phone else Oui.device),
-                            contentDescription = null,
-                            tint = if (current) c.primarySoftInk else c.sec,
-                            modifier = Modifier.size(19.dp),
-                        )
-                    }
+                    Icon(
+                        painterResource(if (mobile) Oui.phone else Oui.device),
+                        contentDescription = null,
+                        tint = if (current) c.accent else c.sec,
+                        modifier = Modifier.size(20.dp),
+                    )
                     Spacer(Modifier.width(14.dp))
-                    Body(l.number, 15.5f, if (current) c.primarySoftInk else c.ink, FontWeight.SemiBold, Modifier.weight(1f))
+                    Body(l.number, 15.5f, if (current) c.accent else c.ink, FontWeight.SemiBold, Modifier.weight(1f), tabular = true)
                     if (current) {
                         Icon(
                             painterResource(Oui.checked),
                             contentDescription = null,
-                            tint = c.primary,
+                            tint = c.accent,
                             modifier = Modifier.size(19.dp),
                         )
                     }
@@ -309,24 +290,18 @@ private fun LineSheet(
                 Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(
-                    Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(c.fieldBg),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(painterResource(Oui.more), contentDescription = null, tint = c.sec, modifier = Modifier.size(19.dp))
-                }
+                Icon(painterResource(Oui.more), contentDescription = null, tint = c.sec, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(14.dp))
-                Body(stringResource(R.string.sign_in_another), 15f, c.ink, FontWeight.SemiBold)
+                Body(stringResource(R.string.sign_in_another), 15f, c.ink, FontWeight.Medium)
             }
         }
     }
 }
 
-/** The three appearance choices in a frosted glass bottom sheet. */
 @Composable
 private fun ThemeSheet(current: ThemeMode, onPick: (ThemeMode) -> Unit, onDismiss: () -> Unit) {
     val c = appColors()
-    GlassBottomSheet(
+    AppBottomSheet(
         title = stringResource(R.string.appearance),
         onDismiss = onDismiss,
         horizontalPadding = 0.dp,
@@ -346,14 +321,14 @@ private fun ThemeSheet(current: ThemeMode, onPick: (ThemeMode) -> Unit, onDismis
                     Body(
                         stringResource(res),
                         15.5f,
-                        if (selected) c.primarySoftInk else c.ink,
-                        if (selected) FontWeight.Bold else FontWeight.Medium,
+                        if (selected) c.accent else c.ink,
+                        if (selected) FontWeight.SemiBold else FontWeight.Normal,
                     )
                     if (selected) {
                         Icon(
                             painterResource(Oui.checked),
                             contentDescription = null,
-                            tint = c.primary,
+                            tint = c.accent,
                             modifier = Modifier.size(19.dp),
                         )
                     }
@@ -363,11 +338,10 @@ private fun ThemeSheet(current: ThemeMode, onPick: (ThemeMode) -> Unit, onDismis
     }
 }
 
-/** Signing out, clearly explaining whether saved accounts survive. */
 @Composable
 private fun SignOutSheet(onSignOut: () -> Unit, onSignOutAndClear: () -> Unit, onDismiss: () -> Unit) {
     val c = appColors()
-    GlassBottomSheet(
+    AppBottomSheet(
         title = stringResource(R.string.confirm_sign_out_title),
         onDismiss = onDismiss,
     ) {
@@ -382,11 +356,10 @@ private fun SignOutSheet(onSignOut: () -> Unit, onSignOutAndClear: () -> Unit, o
             )
             Clickable(
                 onClick = onSignOut,
-                scaleOnPress = true,
                 modifier = Modifier.weight(1f).clip(PillShape).background(c.red),
             ) {
-                Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.Center) {
-                    Body(stringResource(R.string.sign_out), 14f, c.onPrimary, FontWeight.Bold)
+                Box(Modifier.fillMaxWidth().height(46.dp), contentAlignment = Alignment.Center) {
+                    Body(stringResource(R.string.sign_out), 14f, c.onPrimary, FontWeight.SemiBold)
                 }
             }
         }
@@ -399,9 +372,6 @@ private fun SignOutSheet(onSignOut: () -> Unit, onSignOutAndClear: () -> Unit, o
     }
 }
 
-/**
- * Every saved line in a frosted glass bottom sheet: switch, rename, delete, add, or clear all.
- */
 @Composable
 fun SavedAccountsSheet(
     accounts: List<SavedAccountMeta>,
@@ -417,7 +387,7 @@ fun SavedAccountsSheet(
     var renaming by remember { mutableStateOf<SavedAccountMeta?>(null) }
     var removing by remember { mutableStateOf<SavedAccountMeta?>(null) }
 
-    GlassBottomSheet(
+    AppBottomSheet(
         title = stringResource(R.string.saved_accounts_title),
         onDismiss = onDismiss,
         horizontalPadding = 0.dp,
@@ -501,14 +471,14 @@ private fun SavedAccountRow(
         Clickable(onClick = onSwitch, modifier = Modifier.weight(1f)) {
             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(c.primarySoft),
+                    Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(c.fieldBg),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         painterResource(serviceGlyph(meta)),
                         contentDescription = null,
-                        tint = c.primarySoftInk,
-                        modifier = Modifier.size(20.dp),
+                        tint = if (active) c.accent else c.sec,
+                        modifier = Modifier.size(19.dp),
                     )
                 }
                 Spacer(Modifier.width(12.dp))
@@ -545,15 +515,14 @@ private fun SavedAccountRow(
     }
 }
 
-/** The nickname editor in an animated full-scrim glass dialog. */
 @Composable
 private fun RenameSheet(meta: SavedAccountMeta, onSave: (String?) -> Unit, onDismiss: () -> Unit) {
     val c = appColors()
     var text by remember { mutableStateOf(meta.label.orEmpty()) }
-    GlassDialog(onDismiss = onDismiss) {
+    AppDialog(onDismiss = onDismiss) {
         Body(stringResource(R.string.rename_title), 18f, c.ink, FontWeight.Bold)
         Spacer(Modifier.height(4.dp))
-        Body(meta.number, 12.5f, c.sec)
+        Body(meta.number, 12.5f, c.sec, tabular = true)
         Spacer(Modifier.height(14.dp))
         BasicTextField(
             value = text,
@@ -567,7 +536,7 @@ private fun RenameSheet(meta: SavedAccountMeta, onSave: (String?) -> Unit, onDis
                 fontWeight = FontWeight.Medium,
                 platformStyle = PlatformTextStyle(includeFontPadding = false),
             ),
-            cursorBrush = SolidColor(c.primary),
+            cursorBrush = SolidColor(c.accent),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(52.dp)
@@ -598,7 +567,6 @@ private fun RenameSheet(meta: SavedAccountMeta, onSave: (String?) -> Unit, onDis
     }
 }
 
-/** Confirmation dialog in an animated full-scrim glass dialog. */
 @Composable
 private fun ConfirmSheet(
     title: String,
@@ -608,7 +576,7 @@ private fun ConfirmSheet(
     onDismiss: () -> Unit,
 ) {
     val c = appColors()
-    GlassDialog(onDismiss = onDismiss) {
+    AppDialog(onDismiss = onDismiss) {
         Body(title, 18f, c.ink, FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
         Body(body, 13.5f, c.sec)
@@ -622,18 +590,16 @@ private fun ConfirmSheet(
             )
             Clickable(
                 onClick = onConfirm,
-                scaleOnPress = true,
                 modifier = Modifier.weight(1f).clip(PillShape).background(c.red),
             ) {
-                Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.Center) {
-                    Body(confirm, 14f, c.onPrimary, FontWeight.Bold)
+                Box(Modifier.fillMaxWidth().height(46.dp), contentAlignment = Alignment.Center) {
+                    Body(confirm, 14f, c.onPrimary, FontWeight.SemiBold)
                 }
             }
         }
     }
 }
 
-/** The glyph for a saved line: a phone for a mobile, a device or Wi-Fi for anything else. */
 private fun serviceGlyph(meta: SavedAccountMeta): Int {
     val kind = ServiceNumbers.kind(meta.number)
     return when {
@@ -643,7 +609,6 @@ private fun serviceGlyph(meta: SavedAccountMeta): Int {
     }
 }
 
-/** What the portal calls the line, in the app's own words when the portal named nothing. */
 @Composable
 private fun serviceLabel(number: String): String =
     stringResource(

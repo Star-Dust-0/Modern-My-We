@@ -7,7 +7,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -58,7 +57,6 @@ private fun cachedDateFormat(pattern: String): SimpleDateFormat {
     return map.getOrPut(key) { SimpleDateFormat(pattern, locale) }
 }
 
-// Numbers and dates follow the phone's language instead of a hardcoded English locale.
 fun fmtNum(v: Double): String =
     if (v == Math.floor(v) && Math.abs(v) < 1e12) String.format(Locale.getDefault(), "%,d", v.toLong())
     else String.format(Locale.getDefault(), "%,.1f", v)
@@ -72,9 +70,8 @@ fun fmtDayYear(ms: Long): String = cachedDateFormat("d MMM yyyy").format(Date(ms
 fun fmtTime(ms: Long): String = cachedDateFormat("d MMM yyyy, HH:mm").format(Date(ms))
 
 /**
- * The executive home dashboard: pinned frosted header with live sync indicator, account identity
- * card, hero plan & radial quota card, all-quotas glanceable strip, financial snapshot (balance +
- * bill + active add-ons glance), and quick services bento grid.
+ * Calm, scannable Home dashboard: pinned header, quiet account row, one undisputed hero plan card,
+ * unified all-quotas summary strip, balance (and bill if postpaid), and unified quick services.
  */
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
@@ -111,14 +108,14 @@ fun HomeScreen(
         )
         Box(Modifier.fillMaxSize().pullRefresh(pull)) {
             Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             ) {
                 if (notice != null) {
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(4.dp))
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(18.dp))
+                            .clip(RoundedCornerShape(14.dp))
                             .background(c.errorBg)
                             .padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -130,97 +127,47 @@ fun HomeScreen(
                             modifier = Modifier.size(16.dp),
                         )
                         Spacer(Modifier.width(8.dp))
-                        Body(notice, 12f, c.errorInk, FontWeight.Medium, Modifier.weight(1f))
+                        Body(notice, 12.5f, c.errorInk, FontWeight.Medium, Modifier.weight(1f))
                     }
+                    Spacer(Modifier.height(8.dp))
+                } else {
+                    Spacer(Modifier.height(6.dp))
                 }
 
-                Spacer(Modifier.height(10.dp))
-                StaggeredEnter(0) {
-                    AccountSummaryCard(d) { onSwitchLine() }
-                }
+                AccountSummaryCard(d) { onSwitchLine() }
 
                 Spacer(Modifier.height(CardGap))
-                StaggeredEnter(1) {
-                    MainPackageCard(
-                        d = d,
-                        tabIndex = safeTab,
-                        onSelectTab = { unitTab = it },
-                        onManagePlan = onManagePlan,
-                        onOtherSystems = onOtherSystems,
-                        refreshing = refreshing,
-                    )
-                }
+                MainPackageCard(
+                    d = d,
+                    tabIndex = safeTab,
+                    onSelectTab = { unitTab = it },
+                    onManagePlan = onManagePlan,
+                    onOtherSystems = onOtherSystems,
+                    refreshing = refreshing,
+                )
 
                 if (d.units.size > 1) {
                     Spacer(Modifier.height(CardGap))
-                    StaggeredEnter(2) {
-                        QuotaGlanceStrip(
-                            units = d.units,
-                            selectedIndex = safeTab,
-                            onSelect = { unitTab = it },
-                        )
-                    }
+                    QuotaSummaryStrip(
+                        units = d.units,
+                        selectedIndex = safeTab,
+                        onSelect = { unitTab = it },
+                    )
                 }
 
                 d.bill?.let { bill ->
                     Spacer(Modifier.height(CardGap))
-                    StaggeredEnter(3) {
-                        BillCard(bill, onPay = onRechargeSite)
-                    }
+                    BillCard(bill, onPay = onRechargeSite)
                 }
 
                 Spacer(Modifier.height(CardGap))
-                StaggeredEnter(4) {
-                    BalanceCard(d, onRecharge = onRechargeSite)
-                }
+                BalanceCard(d, onRecharge = onRechargeSite)
 
-                if (d.addOns.isNotEmpty()) {
-                    Spacer(Modifier.height(10.dp))
-                    StaggeredEnter(5) {
-                        Clickable(
-                            onClick = onManagePlan,
-                            scaleOnPress = true,
-                            modifier = Modifier.fillMaxWidth().surfaceCard(TileShape).clip(TileShape),
-                        ) {
-                            Row(
-                                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Box(
-                                    Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(c.primarySoft),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        painterResource(Oui.wifi),
-                                        contentDescription = null,
-                                        tint = c.primarySoftInk,
-                                        modifier = Modifier.size(17.dp),
-                                    )
-                                }
-                                Spacer(Modifier.width(12.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Body(stringResource(R.string.active_add_ons), 13.5f, c.ink, FontWeight.SemiBold)
-                                    Body(addOnName(d.addOns.first()), 11.5f, c.sec, maxLines = 1)
-                                }
-                                Pill(stringResource(R.string.addons_count, d.addOns.size), c.primarySoft, c.primarySoftInk)
-                                Spacer(Modifier.width(6.dp))
-                                Icon(
-                                    painterResource(Oui.back),
-                                    contentDescription = null,
-                                    tint = c.ter,
-                                    modifier = Modifier.size(14.dp).forwardChevron(),
-                                )
-                            }
-                        }
-                    }
-                }
+                Spacer(Modifier.height(20.dp))
+                QuickServices(onExtra = onExtraPackages, onLog = onRechargeLog, onBranch = onBranch)
 
-                Spacer(Modifier.height(22.dp))
-                StaggeredEnter(6) {
-                    QuickServices(onExtra = onExtraPackages, onLog = onRechargeLog, onBranch = onBranch)
-                }
-                // Room for the floating glass dock so the last card always scrolls clear of it.
-                Spacer(Modifier.height(116.dp))
+                // Clear the floating bottom navigation pill.
+                Spacer(Modifier.height(108.dp))
             }
             PullRefreshIndicator(
                 refreshing = refreshing,
@@ -259,36 +206,26 @@ private fun HomeHeader(
     } else 0f
 
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Body(stringResource(R.string.home_title), 30f, c.ink, FontWeight.ExtraBold)
+            Body(stringResource(R.string.home_title), 28f, c.ink, FontWeight.Bold)
             val sub = when {
                 refreshing -> stringResource(R.string.updating)
                 lastUpdated != null -> stringResource(R.string.last_updated, fmtTime(lastUpdated))
                 else -> ""
             }
             if (sub.isNotEmpty()) {
-                Spacer(Modifier.height(3.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier
-                            .size(6.dp)
-                            .clip(CircleShape)
-                            .background(if (refreshing) c.amber else c.green),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Body(sub, 11.5f, c.sec, maxLines = 1)
-                }
+                Spacer(Modifier.height(2.dp))
+                Body(sub, 12f, c.ter, maxLines = 1)
             }
         }
         Clickable(
             onClick = onRefresh,
-            scaleOnPress = true,
             modifier = Modifier
                 .size(44.dp)
-                .glassIconSurface(CircleShape)
+                .headerIconSurface(CircleShape)
                 .semantics { contentDescription = refreshLabel },
         ) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -304,10 +241,9 @@ private fun HomeHeader(
         Box {
             Clickable(
                 onClick = { menu = true },
-                scaleOnPress = true,
                 modifier = Modifier
                     .size(44.dp)
-                    .glassIconSurface(CircleShape)
+                    .headerIconSurface(CircleShape)
                     .semantics { contentDescription = moreLabel },
             ) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
